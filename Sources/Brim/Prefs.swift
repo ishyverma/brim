@@ -11,17 +11,38 @@ typealias Local = SwiftUI.State
     static let shared = Prefs()
     @ObservationIgnored private let d = UserDefaults.standard
 
-    var welcomed: Bool { didSet { d.set(welcomed, forKey: "welcomedToBar") } }
-    var opensOnHover: Bool { didSet { d.set(opensOnHover, forKey: "opensOnHover") } }
-    var lyrics: Bool { didSet { d.set(lyrics, forKey: "lyrics") } }
-    var personalFolders: Bool { didSet { d.set(personalFolders, forKey: "personalFolders") } }
-    var city: String { didSet { d.set(city, forKey: "city") } }
-    var searchKey: HotKey.Choice { didSet { d.set(searchKey.rawValue, forKey: "searchKey") } }
+    /// Demos change settings to show them, and must not leave them changed.
+    private func save(_ value: Any, forKey key: String) { if !Demo.isOn { d.set(value, forKey: key) } }
+
+    enum Size: String, CaseIterable, Identifiable {
+        case small, medium, large
+        var id: String { rawValue }
+        var name: String { rawValue.capitalized }
+        var bar: CGFloat { switch self { case .small: 40; case .medium: 48; case .large: 58 } }
+        var icon: CGFloat { switch self { case .small: 27; case .medium: 34; case .large: 43 } }
+    }
+
+    var welcomed: Bool { didSet { save(welcomed, forKey: "welcomedToBar") } }
+    var opensOnHover: Bool { didSet { save(opensOnHover, forKey: "opensOnHover") } }
+    var lyrics: Bool { didSet { save(lyrics, forKey: "lyrics") } }
+    var personalFolders: Bool { didSet { save(personalFolders, forKey: "personalFolders") } }
+    var city: String { didSet { save(city, forKey: "city") } }
+    var searchKey: HotKey.Choice { didSet { save(searchKey.rawValue, forKey: "searchKey") } }
     /// The bar takes the Dock's place while Brim runs.
-    var replacesDock: Bool { didSet { d.set(replacesDock, forKey: "replacesDock") } }
+    var replacesDock: Bool { didSet { save(replacesDock, forKey: "replacesDock") } }
+    /// The islands, left to right. Drag them on the bar to change it.
+    var row: [Widget] { didSet { save(row.map(\.rawValue), forKey: "row") } }
+    var size: Size { didSet { save(size.rawValue, forKey: "size") } }
+    var magnifies: Bool { didSet { save(magnifies, forKey: "magnifies") } }
+    var atTop: Bool { didSet { save(atTop, forKey: "atTop") } }
+    var badges: Bool { didSet { save(badges, forKey: "badges") } }
+    var github: String { didSet { save(github, forKey: "github") } }
+    var zones: [String] { didSet { save(zones, forKey: "zones") } }
+
+    static let defaultRow: [Widget] = [.memory, .processor, .status, .pill, .apps, .art, .github]
 
     private init() {
-        d.register(defaults: ["opensOnHover": true, "replacesDock": true])
+        d.register(defaults: ["opensOnHover": true, "replacesDock": true, "magnifies": true, "badges": true])
         welcomed = d.bool(forKey: "welcomedToBar")
         opensOnHover = d.bool(forKey: "opensOnHover")
         lyrics = d.bool(forKey: "lyrics")
@@ -29,6 +50,21 @@ typealias Local = SwiftUI.State
         city = d.string(forKey: "city") ?? ""
         searchKey = HotKey.Choice(rawValue: d.string(forKey: "searchKey") ?? "") ?? .shiftCommandSpace
         replacesDock = d.bool(forKey: "replacesDock")
+        var seen = Set<Widget>()
+        let saved = Demo.isOn ? [] : (d.stringArray(forKey: "row") ?? []).compactMap(Widget.init).filter { seen.insert($0).inserted }
+        // The pill and the apps are the bar; the rest is up to you.
+        row = saved.isEmpty ? Self.defaultRow : saved + [.pill, .apps].filter { !saved.contains($0) }
+        size = Size(rawValue: Demo.value("--size") ?? d.string(forKey: "size") ?? "") ?? .medium
+        magnifies = d.bool(forKey: "magnifies")
+        atTop = Demo.isOn ? Demo.arguments.contains("--top") : d.bool(forKey: "atTop")
+        badges = d.bool(forKey: "badges")
+        github = Demo.isOn ? "alex" : d.string(forKey: "github") ?? ""
+        zones = d.stringArray(forKey: "zones") ?? ["Europe/London", "America/New_York", "Asia/Tokyo"]
+        if let r = Demo.value("--row") { row = r.split(separator: ",").compactMap { Widget(rawValue: String($0)) } }
+    }
+
+    func toggle(_ w: Widget) {
+        if let i = row.firstIndex(of: w) { if w != .pill, w != .apps { row.remove(at: i) } } else { row.append(w) }
     }
 }
 

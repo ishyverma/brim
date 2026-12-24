@@ -97,7 +97,6 @@ struct Win: Identifiable, Equatable {
             return s == .min ? nil : (w, s)
         }.sorted { $0.1 > $1.1 }.map(\.0)
         withAnimation(Motion.summon) { shown = next; selected = 0 }
-        Island.shared.lookAgain(Motion.summon)
     }
 
     func commit() {

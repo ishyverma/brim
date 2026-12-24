@@ -51,10 +51,58 @@ struct Cycle<T: Hashable & Identifiable>: View {
 }
 
 extension View {
-    func card(_ radius: CGFloat = 16, fill: Double = 0.07) -> some View {
+    func card(_ radius: CGFloat = 18, fill: Double = 0.07) -> some View {
         background(.white.opacity(fill), in: .rect(cornerRadius: radius, style: .continuous))
     }
     func watchingVitals(close: Bool) -> some View { modifier(Watching(close: close)) }
+}
+
+/// The small line at the top of a card: what it is, and how much of it there is.
+struct Label2: View {
+    let symbol: String, name: String
+    var detail = ""
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: symbol).font(.system(size: 11, weight: .semibold)).frame(width: 15)
+            Text(name)
+            Spacer(minLength: 4)
+            Text(detail).monospacedDigit().foregroundStyle(.white.opacity(0.45))
+        }
+        .font(.system(size: 12.5, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.62)).lineLimit(1)
+    }
+}
+
+/// A page behind the first one, and the way back.
+struct PageHeader<Trailing: View>: View {
+    let title: String
+    @ViewBuilder var trailing: () -> Trailing
+    var body: some View {
+        HStack(spacing: 8) {
+            Button { Island.shared.open(.today, pin: true) } label: { Image(systemName: "chevron.left").font(.system(size: 13, weight: .bold)).frame(width: 30, height: 30).background(.white.opacity(0.08), in: .circle) }
+                .buttonStyle(Press(scale: 0.9)).accessibilityLabel("Back to today")
+            Text(title).font(.system(size: 18, weight: .semibold, design: .rounded))
+            Spacer()
+            trailing()
+        }
+        .frame(height: 32)
+    }
+}
+
+/// A row or tile that lights up under the pointer.
+struct Lit: ButtonStyle {
+    var radius: CGFloat = 12, base = 0.0
+    func makeBody(configuration: Configuration) -> some View { Look(c: configuration, radius: radius, base: base) }
+    private struct Look: View {
+        let c: Configuration, radius: CGFloat, base: Double
+        @Local private var over = false
+        var body: some View {
+            c.label.contentShape(.rect)
+                .background(.white.opacity(base + (c.isPressed ? 0.12 : over ? 0.06 : 0)), in: .rect(cornerRadius: radius, style: .continuous))
+                .scaleEffect(c.isPressed && !Motion.reduced ? 0.98 : 1)
+                .animation(.easeOut(duration: c.isPressed ? 0.05 : 0.14), value: c.isPressed).animation(.easeOut(duration: 0.12), value: over)
+                .onHover { over = $0 }
+        }
+    }
 }
 
 /// Gives under the pointer on the way down, not after the click.
@@ -218,6 +266,7 @@ struct FatSlider: View {
     var color: Color
     let change: (Double) -> Void
     var tapIcon: (() -> Void)?
+    var showsValue = true
     @Local private var start: Double?
     @Local private var pull: CGFloat = 0
 
@@ -232,7 +281,7 @@ struct FatSlider: View {
                         .buttonStyle(Press()).allowsHitTesting(tapIcon != nil)
                         .foregroundStyle(value > 0.1 ? .black.opacity(0.75) : .white.opacity(0.8))
                     Spacer()
-                    Text("\(Int((value * 100).rounded()))").font(.system(size: 13, weight: .semibold, design: .rounded)).monospacedDigit().padding(.trailing, 14)
+                    Text(showsValue ? "\(Int((value * 100).rounded()))" : "").font(.system(size: 13, weight: .semibold, design: .rounded)).monospacedDigit().padding(.trailing, 14)
                         .foregroundStyle(value > 0.94 ? .black.opacity(0.7) : .white.opacity(0.6))
                 }
             }

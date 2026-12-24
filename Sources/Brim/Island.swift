@@ -2,30 +2,56 @@ import AppKit
 import Observation
 import SwiftUI
 
-/// The islands, in their order across the screen.
-enum Isle: Int, CaseIterable, Identifiable { case stats, status, pill, apps, art; var id: Int { rawValue } }
-
-enum Tab: String, CaseIterable, Identifiable {
-    case today, shelf, settings, controls, vitals, paintings
+/// What can sit on the bar.
+enum Widget: String, CaseIterable, Identifiable {
+    case pill, apps, status, memory, processor, network, github, art, world, next
     var id: String { rawValue }
-    /// These three share the pill, side by side.
-    static let inPill: [Tab] = [.today, .shelf, .settings]
-    /// The island each one unfolds from.
-    var home: Isle {
-        switch self { case .today, .shelf, .settings: .pill; case .controls: .status; case .vitals: .stats; case .paintings: .art }
+    var name: String {
+        switch self {
+        case .pill: "The pill"; case .apps: "Apps"; case .status: "Status"; case .memory: "Memory"; case .processor: "Processor"
+        case .network: "Network"; case .github: "GitHub"; case .art: "Wallpaper"; case .world: "World clock"; case .next: "Next event"
+        }
     }
     var symbol: String {
-        switch self { case .today: "sun.horizon.fill"; case .shelf: "tray.full.fill"; case .controls: "slider.horizontal.3"; case .vitals: "cpu"; case .paintings: "photo.artframe"; case .settings: "gearshape.fill" }
+        switch self {
+        case .pill: "capsule.fill"; case .apps: "square.grid.2x2.fill"; case .status: "wifi"; case .memory: "memorychip.fill"; case .processor: "cpu.fill"
+        case .network: "arrow.up.arrow.down"; case .github: "square.grid.4x3.fill"; case .art: "photo.artframe"; case .world: "globe.europe.africa.fill"; case .next: "calendar"
+        }
     }
-    var name: String { self == .vitals ? "This Mac" : rawValue.capitalized }
+    /// What it unfolds into.
+    var tab: Tab? {
+        switch self {
+        case .pill, .next: .today; case .apps: nil; case .status: .controls; case .memory, .processor, .network: .vitals
+        case .github: .github; case .art: .paintings; case .world: .world
+        }
+    }
+    /// Who steps off first when the screen is too narrow for everyone.
+    static let shyest: [Widget] = [.world, .network, .next, .processor, .memory, .art, .github, .status]
+}
+
+enum Tab: String, CaseIterable, Identifiable {
+    case today, tasks, shelf, settings, controls, vitals, paintings, github, world
+    var id: String { rawValue }
+    var symbol: String {
+        switch self {
+        case .today: "sun.horizon.fill"; case .tasks: "checklist"; case .shelf: "tray.full.fill"; case .controls: "slider.horizontal.3"; case .vitals: "cpu"
+        case .paintings: "photo.artframe"; case .settings: "gearshape.fill"; case .github: "square.grid.4x3.fill"; case .world: "globe.europe.africa.fill"
+        }
+    }
+    var name: String {
+        switch self { case .vitals: "This Mac"; case .tasks: "To do"; case .github: "GitHub"; case .world: "World clock"; default: rawValue.capitalized }
+    }
     var size: CGSize {
         switch self {
-        case .today: CGSize(width: 664, height: 382)
-        case .shelf: CGSize(width: 664, height: 262)
-        case .settings: CGSize(width: 664, height: 410)
-        case .controls: CGSize(width: 372, height: 340)
-        case .vitals: CGSize(width: 516, height: 222)
-        case .paintings: CGSize(width: 664, height: 356)
+        case .today: CGSize(width: 408, height: 678)
+        case .tasks: CGSize(width: 408, height: 420)
+        case .shelf: CGSize(width: 408, height: 316)
+        case .settings: CGSize(width: 440, height: 620)
+        case .controls: CGSize(width: 380, height: 372)
+        case .vitals: CGSize(width: 548, height: 234)
+        case .paintings: CGSize(width: 676, height: 366)
+        case .github: CGSize(width: 648, height: 206)
+        case .world: CGSize(width: 340, height: 356)
         }
     }
 }
@@ -44,171 +70,182 @@ enum Surface: Equatable {
     case rest, notice(Notice), panel(Tab), search, switcher, drop, welcome
 }
 
-/// What the island is showing and how big it is.
+/// What fills an open island.
+enum Face: Hashable { case tab(Tab), notice, search, switcher, drop, welcome }
+
+/// What the bar is showing, and where everything on it goes. `Bar` does the drawing.
 @Observable final class Island {
     static let shared = Island()
     private(set) var surface = Surface.rest
-    private(set) var tab = Tab.today
-    /// The island under the pointer, which swells to say it noticed.
-    private(set) var nudged: Isle?
-    /// The screen's width, and how far the bar floats above its bottom edge, or above the Dock if that stays.
-    private(set) var width: CGFloat = 1440
+    /// The panel's canvas, and how far the bar floats from its edge.
+    private(set) var canvas = CGSize(width: 1512, height: 760)
     private(set) var margin: CGFloat = 8
     /// Clicked open, so it stays until dismissed.
     private(set) var pinned = false
     var typing = false
-    /// Read by the island's view, so that changing it makes the view look again.
-    private(set) var turn = 0
-    /// How much has been built ahead of time: the panel and search first, then a tab at each step.
-    private(set) var warmth = 0
+    /// An island in the hand, and where its middle is.
+    @ObservationIgnored private(set) var carried: (widget: Widget, x: CGFloat)?
+
+    /// Where every island is at rest, and where it is now. Measured from the bottom left. Worked out once per change.
+    @ObservationIgnored private(set) var homes: [Widget: CGRect] = [:]
+    @ObservationIgnored private(set) var frames: [Widget: CGRect] = [:]
+    @ObservationIgnored private(set) var pitch: CGFloat = 42
 
     @ObservationIgnored private var hover: Task<Void, Never>?
+    @ObservationIgnored private var hovered: Widget?
     @ObservationIgnored private var leaving: Task<Void, Never>?
     @ObservationIgnored private var dismissing: Task<Void, Never>?
     @ObservationIgnored private var announced: Set<String> = []
 
-    static let panelWidth: CGFloat = 664
+    static let gap: CGFloat = 8
+    var barHeight: CGFloat { Prefs.shared.size.bar }
 
     // MARK: Size
-
-    static let barHeight: CGFloat = 44, gap: CGFloat = 8
 
     /// The pill at rest: a song, a timer, or the time.
     enum Resting { case clock, song, timer }
     var resting: Resting { Countdown.shared.run != nil ? .timer : Media.shared.track != nil && Media.shared.isPlaying ? .song : .clock }
+    var lyric: String? { Prefs.shared.lyrics && Media.shared.isPlaying ? Media.shared.line : nil }
 
-    var lyric: String? {
-        guard Prefs.shared.lyrics, Media.shared.isPlaying else { return nil }
-        return Media.shared.line
-    }
-
-    private var pillWidth: CGFloat {
-        switch resting {
-        case .clock: return 184
-        case .timer: return 168
-        case .song:
-            let t = Media.shared.track
-            return max(200, min(lyric.map { Self.width(of: $0, 13) + 92 } ?? Self.width(of: (t?.title ?? "") + "  " + (t?.artist ?? ""), 13) + 100, 320))
-        }
-    }
-
-    /// How far apart the icons sit. Many apps move closer together before they run out of screen.
-    var pitch: CGFloat {
-        let n = CGFloat(AppBar.shared.items.count + 2)
-        return max(26, min(39, (width / 2 - 92 - 68 - Self.gap * 4 - 12) / n))
-    }
-    private func restWidth(_ i: Isle) -> CGFloat {
-        switch i {
-        case .stats: 214
-        case .status: 24 + (resting == .clock ? 0 : 112) + (Weather.shared.report == nil ? 0 : 54) + 26 + (System.shared.battery == nil ? 0 : 66)
-        case .pill: pillWidth
-        case .apps: CGFloat(AppBar.shared.items.count + 2) * pitch + 23
-        case .art: 62
-        }
-    }
-
-    /// The island that is open now, and how big it is.
-    private var open: (isle: Isle, size: CGSize)? {
-        switch surface {
-        case .rest: nil
-        case .notice(let n): (.pill, CGSize(width: max(200, min(Self.width(of: NoticeView.text(n).joined(separator: "  "), 13) + 108, 520)), height: Self.barHeight))
-        case .panel(let t): (t.home, t.size)
-        case .search: (.pill, CGSize(width: Self.panelWidth, height: Search.shared.height))
-        case .switcher: (.pill, Switcher.shared.size)
-        case .drop: (.pill, CGSize(width: 400, height: 150))
-        case .welcome: (.pill, CGSize(width: 480, height: 372))
-        }
-    }
-
-    /// Where every island is when none is open. The pill has the middle of the screen; the others line up beside it.
-    var rest: [Isle: CGRect] { arrange(nil) }
-    /// Where every island is now, measured from the bottom left. The open one takes the room it needs and its neighbours move over.
-    var frames: [Isle: CGRect] { arrange(open) }
-
-    private func arrange(_ open: (isle: Isle, size: CGSize)?) -> [Isle: CGRect] {
-        var out: [Isle: CGRect] = [:]
-        func place(from start: Isle, _ width: (Isle) -> CGFloat, limit: Bool) {
-            for step in [-1, 1] {
-                var last = out[start]!, i = start.rawValue + step
-                while let isle = Isle(rawValue: i) {
-                    let w = width(isle)
-                    var x = step < 0 ? last.minX - Self.gap - w : last.maxX + Self.gap
-                    // Only as far as it has to.
-                    if limit, let home = out[isle] { x = step < 0 ? min(home.minX, x) : max(home.minX, x) }
-                    out[isle] = CGRect(x: x, y: margin, width: w, height: Self.barHeight)
-                    last = out[isle]!; i += step
-                }
+    private func restWidth(_ w: Widget) -> CGFloat {
+        switch w {
+        case .pill:
+            switch resting {
+            case .clock: return 192
+            case .timer: return 172
+            case .song:
+                let t = Media.shared.track
+                return max(208, min(lyric.map { Self.width(of: $0, 13) + 100 } ?? Self.width(of: (t?.title ?? "") + "  " + (t?.artist ?? ""), 13) + 108, 320))
             }
+        case .apps: return CGFloat(AppBar.shared.items.count + 2) * pitch + 14
+        case .status: return 28 + (resting == .clock ? 0 : 116) + (Weather.shared.report == nil ? 0 : 56) + 24 + (System.shared.battery == nil ? 0 : 68)
+        case .memory: return 126
+        case .processor: return 124
+        case .network: return 126
+        case .github: return 150
+        case .art: return barHeight + 24
+        case .world: return 164
+        case .next: return Agenda.shared.next.map { min(220, Self.width(of: $0.title, 13) + 104) } ?? 128
         }
-        let pill = restWidth(.pill)
-        out[.pill] = CGRect(x: (width - pill) / 2, y: margin, width: pill, height: Self.barHeight)
-        place(from: .pill, restWidth, limit: false)
-        guard let open, let home = out[open.isle] else { return out }
-        let x = min(max(home.midX - open.size.width / 2, 10), width - 10 - open.size.width)
-        out[open.isle] = CGRect(origin: CGPoint(x: x, y: margin), size: open.size)
-        place(from: open.isle, restWidth, limit: true)
-        return out
     }
 
-    var openIsle: Isle? { open?.isle }
-    var size: CGSize { frames[open?.isle ?? .pill]!.size }
+    /// Which island opens, what fills it and how big it gets.
+    private var open: (widget: Widget, face: Face, size: CGSize)? {
+        switch surface {
+        case .rest: return nil
+        case .notice(let n): return (.pill, .notice, CGSize(width: max(208, min(Self.width(of: NoticeView.text(n).joined(separator: "  "), 13) + 116, 520)), height: barHeight))
+        case .panel(let t):
+            // From its own island if that is on the bar, and from the pill if not.
+            let from = [opener].compactMap { $0 } + [.pill, .status, .github, .art, .world, .processor, .memory, .network]
+            let home = from.first { $0.tab == t && homes[$0] != nil } ?? .pill
+            return (home, .tab(t), CGSize(width: t.size.width, height: min(t.size.height, canvas.height - margin - 40)))
+        case .search: return (.pill, .search, CGSize(width: SearchView.width, height: Search.shared.height))
+        case .switcher: return (.pill, .switcher, Switcher.shared.size)
+        case .drop: return (.pill, .drop, CGSize(width: 400, height: 150))
+        case .welcome: return (.pill, .welcome, CGSize(width: 460, height: 420))
+        }
+    }
+    /// The island that was clicked, when several open the same thing.
+    @ObservationIgnored private var opener: Widget?
+
+    /// Everything the layout depends on, for `Bar` to keep an eye on.
+    func watch() {
+        _ = (surface, canvas, margin, Prefs.shared.row, Prefs.shared.size, Prefs.shared.atTop, Room.shared.tucked, Search.shared.height, Switcher.shared.size, AppBar.shared.items.count)
+        for w in Prefs.shared.row { _ = restWidth(w) }
+    }
+
+    func arrange() {
+        let prefs = Prefs.shared, room = canvas.width - 2 * Self.gap
+        var row = prefs.row
+        if let c = carried, let from = row.firstIndex(of: c.widget) {
+            // The one in the hand takes the place it is over.
+            row.remove(at: from)
+            let others = row.filter { homes[$0] != nil }
+            let to = others.first { homes[$0]!.midX > c.x }.flatMap { row.firstIndex(of: $0) } ?? row.count
+            row.insert(c.widget, at: to)
+            if row != prefs.row { prefs.row = row }
+        }
+        pitch = prefs.size.icon + 9
+        func total() -> CGFloat { row.reduce(CGFloat(row.count - 1) * Self.gap) { $0 + restWidth($1) } }
+        let tightest = prefs.size.icon + 3
+        for shy in [nil] + Widget.shyest.map(Optional.init) {
+            if let shy { row.removeAll { $0 == shy } }
+            pitch = prefs.size.icon + 9
+            let over = total() - room
+            if over <= 0 { break }
+            pitch = max(tightest, pitch - over / CGFloat(AppBar.shared.items.count + 2))
+            if total() <= room { break }
+        }
+        let height = barHeight, tuck = Room.shared.tucked
+        func y(_ h: CGFloat) -> CGFloat { prefs.atTop ? canvas.height - margin - h : margin }
+
+        // The pill has the middle of the screen for as long as both sides fit.
+        let widths = row.map(restWidth), at = row.firstIndex(of: .pill) ?? 0
+        var x = canvas.width / 2 - widths[at] / 2 - widths[..<at].reduce(0) { $0 + $1 + Self.gap }
+        x = max(Self.gap, min(x, canvas.width - Self.gap - total()))
+        homes = [:]
+        for (w, width) in zip(row, widths) { homes[w] = CGRect(x: x.rounded(), y: y(height), width: width, height: height); x += width + Self.gap }
+        frames = homes
+
+        if let o = open, let home = homes[o.widget], let i = row.firstIndex(of: o.widget) {
+            // The open one takes the room it needs, and its neighbours move over only as far as they have to.
+            let left = min(max(home.midX - o.size.width / 2, 10), canvas.width - 10 - o.size.width).rounded()
+            frames[o.widget] = CGRect(x: left, y: y(o.size.height), width: o.size.width, height: o.size.height)
+            var edge = left - Self.gap
+            for w in row[..<i].reversed() { frames[w]!.origin.x = min(homes[w]!.minX, edge - homes[w]!.width); edge = frames[w]!.minX - Self.gap }
+            edge = left + o.size.width + Self.gap
+            for w in row[(i + 1)...] { frames[w]!.origin.x = max(homes[w]!.minX, edge); edge = frames[w]!.maxX + Self.gap }
+        }
+        if let c = carried, let f = frames[c.widget] { frames[c.widget]!.origin.x = c.x - f.width / 2 }
+        if tuck { for w in row where w != openWidget { frames[w]!.origin.y = prefs.atTop ? canvas.height + 16 : -height - 16 } }
+    }
+
+    var openWidget: Widget? { open?.widget }
+    var openFace: Face? { open?.face }
     var isOpen: Bool { switch surface { case .rest, .notice: false; default: true } }
 
+    private static var measured: [String: CGFloat] = [:]
     private static func width(of s: String, _ size: CGFloat) -> CGFloat {
-        (s as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size, weight: .semibold)]).width.rounded(.up)
+        if let w = measured[s] { return w }
+        if measured.count > 200 { measured = [:] }
+        let w = (s as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size, weight: .semibold)]).width.rounded(.up)
+        measured[s] = w
+        return w
     }
 
-    func fit(width w: CGFloat, margin m: CGFloat) {
-        guard w != width || m != margin else { return }
-        withAnimation(Motion.open) { width = w; margin = m }
-        lookAgain(Motion.open)
+    func fit(_ size: CGSize, margin m: CGFloat) {
+        guard size != canvas || m != margin else { return }
+        canvas = size; margin = m
+        Bar.shared.apply(Motion.making)
     }
 
     // MARK: Moving between surfaces
 
-    func show(_ next: Surface, animation: Animation? = nil) {
+    func show(_ next: Surface, by glide: Glide? = nil) {
         guard next != surface else { return }
-        dismissing?.cancel(); leaving?.cancel(); hover?.cancel()
+        dismissing?.cancel(); leaving?.cancel(); hover?.cancel(); hovered = nil
         let quick = next == .search || next == .switcher || surface == .search || surface == .switcher
-        let motion = animation ?? (quick ? Motion.summon : next == .rest ? Motion.close : Motion.open)
-        withAnimation(motion) { surface = next; nudged = nil }
-        lookAgain(motion)
+        surface = next
         if next == .rest { pinned = false; typing = false }
+        // The keyboard first, then the picture: letters typed right after the shortcut must not be lost.
         Panel.shared.surfaceChanged()
         Room.shared.surfaceChanged()
+        Bar.shared.apply(glide ?? (quick ? Motion.summoning : next == .rest ? Motion.closing : Motion.opening))
     }
 
-    func open(_ t: Tab, pin: Bool = false) {
-        if pin { pinned = true }
-        if case .panel(let now) = surface, now.home == t.home {
-            guard t != now else { return }
-            withAnimation(Motion.move) { tab = t; surface = .panel(t) }
-            lookAgain(Motion.move)
-            Panel.shared.surfaceChanged()
-        } else {
-            if t.home == .pill { tab = t }
-            let stay = pinned
-            show(.panel(t))
-            pinned = stay || pin
+    func open(_ t: Tab, from w: Widget? = nil, pin: Bool = false) {
+        guard surface != .panel(t) else { if pin { pinned = true }; return }
+        let stay = pinned || pin
+        opener = w
+        show(.panel(t))
+        pinned = stay
+        switch t {
+        case .controls: System.shared.refresh()
+        case .settings: Switcher.shared.checkPermissions()
+        case .github: GitHub.shared.refresh()
+        case .today: Weather.shared.refresh(); GitHub.shared.refresh()
+        default: break
         }
-        if t == .controls { System.shared.refresh() }
-        if t == .settings { Switcher.shared.checkPermissions() }
-        Weather.shared.refresh()
-    }
-
-    /// Builds everything in the quiet after launch, a piece at a time.
-    func warm() {
-        Task {
-            for step in 1...Tab.allCases.count { warmth = step; try? await Task.sleep(for: .milliseconds(150)) }
-        }
-    }
-    func isWarm(_ t: Tab) -> Bool { surface == .panel(t) || Tab.allCases.firstIndex(of: t)! < warmth }
-
-    /// Observation speaks up before a value changes. When two animated changes land in one turn, SwiftUI can
-    /// answer the second by drawing the first, read the old value, and hear nothing more. Looking again a
-    /// turn later always sees where things ended up.
-    func lookAgain(_ animation: Animation) {
-        Task { withAnimation(animation) { turn &+= 1 } }
     }
 
     func close() { if surface == .switcher { Switcher.shared.cancel() } else { show(.rest) } }
@@ -221,50 +258,40 @@ enum Surface: Equatable {
 
     // MARK: The pointer
 
-    /// Which island a point is on, measured from the bottom left like the frames.
-    func isle(at p: CGPoint, margin m: CGFloat = 0) -> Isle? {
-        let f = frames
-        if let o = open?.isle, f[o]!.insetBy(dx: -m, dy: -m).contains(p) { return o }
-        return Isle.allCases.first { f[$0]!.contains(p) }
+    /// Which island a point is on.
+    func widget(at p: CGPoint, margin m: CGFloat = 0) -> Widget? {
+        if let o = openWidget, let f = frames[o], f.insetBy(dx: -m, dy: -m).contains(p) { return o }
+        return frames.first { $0.value.contains(p) }?.key
     }
 
-    func pointer(on isle: Isle?) {
-        let over = isle != nil && isle == open?.isle
+    func pointer(on w: Widget?) {
         if isOpen {
-            nudged = nil
-            if over { leaving?.cancel(); leaving = nil; return }
+            if w == openWidget { leaving?.cancel(); leaving = nil; return }
             guard case .panel = surface, !pinned, !typing, leaving == nil else { return }
             leaving = Task {
-                try? await Task.sleep(for: .milliseconds(260))
-                leaving = nil
+                try? await Task.sleep(for: .milliseconds(240))
                 guard !Task.isCancelled else { return }
+                leaving = nil
                 show(.rest)
             }
             return
         }
-        if isle != nudged {
-            withAnimation(isle == nil ? Motion.close : Motion.bounce) { nudged = isle }
-            hover?.cancel(); hover = nil
-            guard isle == .pill, Prefs.shared.opensOnHover else { return }
-            hover = Task {
-                // Long enough that a pointer on its way somewhere else does not set it off.
-                try? await Task.sleep(for: .milliseconds(190))
-                guard !Task.isCancelled else { return }
-                hover = nil
-                open(.today)
-            }
+        guard w != hovered else { return }
+        hovered = w
+        Bar.shared.light(w)
+        hover?.cancel(); hover = nil
+        guard w == .pill, Prefs.shared.opensOnHover else { return }
+        hover = Task {
+            // Long enough that a pointer on its way somewhere else does not set it off.
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled, !Panel.shared.isPressed else { return }
+            open(.today)
         }
     }
 
-    func clicked(_ isle: Isle) {
-        if isle == openIsle, isOpen { pinned = true; return }
-        switch isle {
-        case .stats: open(.vitals, pin: true)
-        case .status: open(.controls, pin: true)
-        case .pill: open(.today, pin: true)
-        case .art: open(.paintings, pin: true)
-        case .apps: if isOpen { show(.rest) }
-        }
+    func clicked(_ w: Widget) {
+        if w == openWidget, isOpen { pinned = true; return }
+        if let t = w.tab { open(t, from: w, pin: true) }
     }
     func clickedOutside() {
         switch surface {
@@ -275,11 +302,20 @@ enum Surface: Equatable {
         }
     }
 
+    // MARK: Carrying an island somewhere else
+
+    func carry(_ w: Widget, to x: CGFloat) {
+        hover?.cancel()
+        carried = (w, x)
+        Bar.shared.apply(Motion.making)
+    }
+    func putDown() { carried = nil; Bar.shared.apply(Motion.landing) }
+
     // MARK: Notices
 
     func announce(_ n: Notice) {
         switch surface { case .rest, .notice: break; default: return }
-        show(.notice(n), animation: Motion.bounce)
+        show(.notice(n), by: Motion.opening)
         let stay: Double = switch n { case .finished: 9; case .soon: 7; default: 3.2 }
         dismissing = Task {
             try? await Task.sleep(for: .seconds(stay))
@@ -299,6 +335,7 @@ enum Surface: Equatable {
     }
     private func lookAhead() {
         System.shared.refresh()
+        if Prefs.shared.row.contains(.github) { GitHub.shared.refresh() }
         Weather.shared.refresh()
         guard let e = Agenda.shared.next else { return }
         let minutes = Int((e.start.timeIntervalSinceNow / 60).rounded(.up))

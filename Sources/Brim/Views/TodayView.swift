@@ -1,143 +1,135 @@
 import SwiftUI
 import BrimCore
 
+/// The day in one card: what is playing, what is running, what is waiting, and what comes next.
 struct TodayView: View {
     let media = Media.shared
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            VStack(spacing: 12) {
-                if media.track != nil {
-                    PlayerCard().transition(.scale(scale: 0.95).combined(with: .opacity))
-                    WeatherCard(small: true)
-                } else {
-                    WeatherCard(small: false)
-                }
-                TimerCard()
+        VStack(spacing: 10) {
+            TodayHeader().padding(.bottom, 2)
+            ZStack {
+                if media.track != nil { PlayerRow().transition(.materialise) } else { WeatherStrip().transition(.materialise) }
             }
-            .frame(width: 296)
+            .frame(height: 76)
+            HStack(spacing: 10) { TimerCell(); FocusCell() }.frame(height: 64)
+            StashCell().frame(height: 64)
+            HStack(spacing: 10) { TasksCell(); GitHubCell() }.frame(height: 64)
             DayCard()
         }
+        .padding(18)
+        .frame(maxHeight: .infinity, alignment: .top)
     }
 }
 
-struct PlayerCard: View {
+private struct TodayHeader: View {
+    let agenda = Agenda.shared
+    var body: some View {
+        TimelineView(.everyMinute) { t in
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(greeting).font(.system(size: 19, weight: .semibold, design: .rounded))
+                    Text(t.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) + (agenda.next.map { " · \($0.title) at \($0.start.formatted(date: .omitted, time: .shortened))" } ?? ""))
+                        .font(.system(size: 13, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.55))
+                }
+                .lineLimit(1)
+                Spacer(minLength: 10)
+                Text(t.date, format: .dateTime.hour().minute()).font(.system(size: 26, weight: .semibold, design: .rounded)).monospacedDigit().tracking(-0.4).fixedSize()
+            }
+        }
+        .padding(.horizontal, 4).frame(height: 46, alignment: .top)
+    }
+    private var greeting: String {
+        let h = Calendar.current.component(.hour, from: .now)
+        let hello = h < 5 ? "Still up" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"
+        let name = Demo.isOn ? "Alex" : NSFullUserName().split(separator: " ").first.map(String.init) ?? ""
+        return name.isEmpty ? hello : "\(hello), \(name.prefix(1).uppercased() + name.dropFirst())"
+    }
+
+}
+
+/// The song, with its cover and its controls.
+struct PlayerRow: View {
     let media = Media.shared, theme = Theme.shared
     @Environment(\.live) private var live
     @Local private var scrub: Double?
     var body: some View {
         let tint = media.tint ?? theme.accent
-        VStack(spacing: 8) {
-            HStack(spacing: 11) {
-                Artwork(size: 50, radius: 10)
-                    .scaleEffect(media.isPlaying ? 1 : 0.9).animation(Motion.bounce, value: media.isPlaying)
-                    .shadow(color: tint.opacity(0.35), radius: 10, y: 3)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(media.track?.title ?? "").font(.system(size: 14, weight: .semibold)).lineLimit(1)
-                    Text(media.track?.artist ?? "").font(.system(size: 12)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
-                }
-                Spacer(minLength: 0)
-                Button {
-                    Prefs.shared.lyrics.toggle(); media.fetchLyrics()
-                } label: { Image(systemName: "quote.bubble.fill").font(.system(size: 12)).foregroundStyle(Prefs.shared.lyrics ? tint : .white.opacity(0.35)).frame(width: 26, height: 26) }
-                    .buttonStyle(Press()).help("Lyrics in the pill. Looks the song up on lrclib.net.").accessibilityLabel("Lyrics")
-            }
-            HStack(spacing: 6) {
-                control("backward.fill", 13, "Previous", media.previous)
-                control(media.isPlaying ? "pause.fill" : "play.fill", 18, media.isPlaying ? "Pause" : "Play", media.toggle)
-                control("forward.fill", 13, "Next", media.next)
-                TimelineView(.periodic(from: .now, by: live && media.isPlaying && scrub == nil ? 0.5 : 3600)) { t in
+        HStack(spacing: 13) {
+            Artwork(size: 64, radius: 14)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(media.track?.title ?? "").font(.system(size: 14.5, weight: .semibold, design: .rounded))
+                Text(media.track?.artist ?? "").font(.system(size: 12.5, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.55))
+                TimelineView(.periodic(from: .now, by: live && media.isPlaying && scrub == nil ? 1 : 3600)) { t in
                     let total = media.track?.duration ?? 0, at = scrub.map { $0 * total } ?? media.position(at: t.date)
                     HStack(spacing: 7) {
+                        Text(Countdown.clock(at.rounded(.down)))
                         GeometryReader { g in
                             ZStack(alignment: .leading) {
-                                Capsule().fill(.white.opacity(0.14))
-                                Capsule().fill(tint).frame(width: total > 0 ? max(4, g.size.width * min(1, at / total)) : 0)
+                                Capsule().fill(.white.opacity(0.16))
+                                Capsule().fill(tint).frame(width: total > 0 ? max(5, g.size.width * min(1, at / total)) : 0)
                             }
-                            .frame(height: scrub == nil ? 5 : 9).frame(maxHeight: .infinity)
-                            .animation(Motion.bounce, value: scrub == nil)
+                            .frame(height: scrub == nil ? 5 : 9).frame(maxHeight: .infinity).animation(Motion.select, value: scrub == nil)
                             .contentShape(.rect)
                             .gesture(DragGesture(minimumDistance: 0).onChanged { scrub = min(1, max(0, $0.location.x / g.size.width)) }
                                 .onEnded { _ in if let s = scrub, total > 0 { media.seek(to: s * total) }; scrub = nil })
                         }
-                        Text(Countdown.clock(at.rounded(.down))).font(.system(size: 11, weight: .medium, design: .rounded)).monospacedDigit().foregroundStyle(.white.opacity(0.5)).frame(width: 34, alignment: .trailing)
+                        Text(Countdown.clock(total))
                     }
+                    .font(.system(size: 11, weight: .medium, design: .rounded)).monospacedDigit().foregroundStyle(.white.opacity(0.5))
                 }
-                .padding(.leading, 6)
+                .frame(height: 18)
             }
-            .frame(height: 28)
+            .lineLimit(1)
+            HStack(spacing: 2) {
+                control("backward.fill", 14, "Previous", media.previous)
+                control(media.isPlaying ? "pause.fill" : "play.fill", 20, media.isPlaying ? "Pause" : "Play", media.toggle)
+                control("forward.fill", 14, "Next", media.next)
+            }
         }
-        .padding(12)
-        .card()
+        .padding(.horizontal, 4)
     }
     private func control(_ s: String, _ size: CGFloat, _ name: String, _ run: @escaping () -> Void) -> some View {
-        Button(action: run) { Image(systemName: s).contentTransition(.symbolEffect(.replace)).font(.system(size: size, weight: .semibold)).frame(width: 28, height: 28) }
-            .buttonStyle(Press(scale: 0.86)).accessibilityLabel(name)
+        Button(action: run) { Image(systemName: s).contentTransition(.symbolEffect(.replace)).font(.system(size: size, weight: .semibold)).frame(width: 32, height: 36) }
+            .buttonStyle(Press(scale: 0.84)).accessibilityLabel(name)
     }
 }
 
-struct WeatherCard: View {
-    let small: Bool
+/// The weather where you are, and the next hours of it.
+struct WeatherStrip: View {
     let weather = Weather.shared
     var body: some View {
-        let r = weather.report
         Group {
-            if let r, small {
-                VStack(spacing: 0) {
-                    HStack(spacing: 9) {
-                        Text("\(r.temperature)°").font(.system(size: 26, weight: .semibold, design: .rounded)).tracking(-0.6)
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(Weather.words(r.code)).font(.system(size: 12, weight: .semibold))
-                            Text(r.city).font(.system(size: 11)).foregroundStyle(.white.opacity(0.7))
-                        }
-                        Spacer()
-                        Text("\(r.high)° / \(r.low)°").font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(.white.opacity(0.8))
+            if let r = weather.report {
+                HStack(spacing: 11) {
+                    Image(systemName: Weather.symbol(r.code, day: r.isDay)).symbolRenderingMode(.multicolor).font(.system(size: 25))
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("\(r.temperature)°").font(.system(size: 23, weight: .semibold, design: .rounded)).tracking(-0.5)
+                        Text(Weather.words(r.code)).font(.system(size: 12, weight: .semibold, design: .rounded))
+                        Text(r.city).font(.system(size: 11.5, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.7))
                     }
-                    Spacer(minLength: 0)
-                    HourRow(hours: r.hours)
-                }
-                .padding(.horizontal, 14).padding(.vertical, 9)
-            } else if let r {
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(alignment: .top) {
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text("\(r.temperature)°").font(.system(size: 44, weight: .semibold, design: .rounded)).tracking(-1.5)
-                            Text("\(Weather.words(r.code)) in \(r.city)").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.8)).lineLimit(1)
+                    Spacer(minLength: 6)
+                    ForEach(r.hours.prefix(4)) { h in
+                        VStack(spacing: 4) {
+                            Text(h.label.replacing(" ", with: "").lowercased()).foregroundStyle(.white.opacity(0.7))
+                            Image(systemName: Weather.symbol(h.code, day: h.isDay)).symbolRenderingMode(.multicolor).font(.system(size: 12)).frame(height: 14)
+                            Text("\(h.temperature)°").fontWeight(.semibold)
                         }
-                        Spacer()
-                        Text("\(r.high)° / \(r.low)°").font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(.white.opacity(0.8)).padding(.top, 6)
+                        .font(.system(size: 11.5, weight: .medium, design: .rounded)).frame(width: 34)
                     }
-                    Spacer(minLength: 0)
-                    HourRow(hours: r.hours)
                 }
-                .padding(14)
+                .lineLimit(1).padding(.leading, 15).padding(.trailing, 10)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background { Sky(report: r, showsSun: false) }
             } else {
-                VStack(spacing: 6) {
-                    Image(systemName: weather.failed ? "wifi.exclamationmark" : "cloud.sun.fill").font(.system(size: 20))
-                    Text(weather.failed ? "No forecast for \(weather.place) just now" : "Looking outside…").font(.system(size: 12))
+                HStack(spacing: 8) {
+                    Image(systemName: weather.failed ? "wifi.exclamationmark" : "cloud.sun.fill")
+                    Text(weather.failed ? "No forecast for \(weather.place) just now" : "Looking outside…")
                 }
-                .foregroundStyle(.white.opacity(0.5)).frame(maxWidth: .infinity, maxHeight: .infinity)
+                .font(.system(size: 13, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.5)).frame(maxWidth: .infinity, maxHeight: .infinity).background(.white.opacity(0.07))
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background { if let r { Sky(report: r, showsSun: !small) } else { Color.white.opacity(0.07) } }
-        .clipShape(.rect(cornerRadius: 16, style: .continuous))
+        .clipShape(.rect(cornerRadius: 18, style: .continuous))
         .accessibilityElement(children: .combine)
-    }
-}
-
-private struct HourRow: View {
-    let hours: [Weather.Hour]
-    var body: some View {
-        HStack {
-            ForEach(hours) { h in
-                VStack(spacing: 4) {
-                    Text(h.label).font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.7))
-                    Image(systemName: Weather.symbol(h.code, day: h.isDay)).symbolRenderingMode(.multicolor).font(.system(size: 13)).frame(height: 15)
-                    Text("\(h.temperature)°").font(.system(size: 12, weight: .semibold, design: .rounded))
-                }
-                .frame(maxWidth: .infinity)
-            }
-        }
     }
 }
 
@@ -202,53 +194,121 @@ struct Falling: NSViewRepresentable {
     }
 }
 
-struct TimerCard: View {
-    let countdown = Countdown.shared, theme = Theme.shared
-    @Environment(\.live) private var live
+// MARK: The small cards
+
+private struct Cell<Content: View>: View {
+    @ViewBuilder var content: () -> Content
     var body: some View {
-        ZStack {
-            if let r = countdown.run {
-                HStack(spacing: 11) {
-                    TimelineView(.periodic(from: .now, by: live && r.pausedWith == nil ? 1 : 3600)) { Ring(value: countdown.left(at: $0.date) / max(1, r.total), color: theme.accent, line: 3.5) }.frame(width: 30, height: 30)
-                    VStack(alignment: .leading, spacing: 0) {
-                        CountdownText(size: 19)
-                        Text(r.label).font(.system(size: 11)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
-                    }
-                    Spacer()
-                    round("+1", "Add a minute", countdown.addMinute)
-                    round(r.pausedWith == nil ? "pause.fill" : "play.fill", r.pausedWith == nil ? "Pause" : "Resume", countdown.togglePause)
-                    round("xmark", "Stop", countdown.stop)
-                }
-                .transition(.materialise)
-            } else {
-                HStack(spacing: 6) {
-                    Image(systemName: "timer").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white.opacity(0.5)).padding(.trailing, 3)
-                    ForEach([5, 10, 20], id: \.self) { m in chip("\(m)") { countdown.start(seconds: m * 60) }.accessibilityLabel("\(m) minute timer") }
-                    Spacer(minLength: 0)
-                    if countdown.sessionsToday > 0 {
-                        HStack(spacing: 3) { ForEach(0..<min(6, countdown.sessionsToday), id: \.self) { _ in Circle().fill(theme.accent).frame(width: 5) } }.help("Focus sessions since Brim opened")
-                    }
-                    chip("Focus 25", symbol: "moon.fill") { countdown.start(seconds: 1500, focus: true) }
-                }
-                .transition(.materialise)
-            }
-        }
-        .padding(.horizontal, 12).frame(height: 54).frame(maxWidth: .infinity)
-        .card()
-    }
-    private func chip(_ s: String, symbol: String? = nil, _ run: @escaping () -> Void) -> some View {
-        Button(action: run) {
-            HStack(spacing: 5) { if let symbol { Image(systemName: symbol).font(.system(size: 10)) }; Text(s) }
-                .font(.system(size: 12.5, weight: .semibold, design: .rounded)).padding(.horizontal, 11).frame(minWidth: 38).frame(height: 30).background(.white.opacity(0.09), in: .capsule)
-        }.buttonStyle(Press())
-    }
-    private func round(_ s: String, _ name: String, _ run: @escaping () -> Void) -> some View {
-        Button(action: run) {
-            Group { if s == "+1" { Text(s).font(.system(size: 11, weight: .bold, design: .rounded)) } else { Image(systemName: s).contentTransition(.symbolEffect(.replace)).font(.system(size: 11, weight: .bold)) } }
-                .frame(width: 30, height: 30).background(.white.opacity(0.1), in: .circle)
-        }.buttonStyle(Press(scale: 0.88)).accessibilityLabel(name)
+        VStack(alignment: .leading, spacing: 5) { content() }
+            .padding(.horizontal, 14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 }
+private struct Line: View {
+    let text: String
+    var dim = false
+    var body: some View { Text(text).font(.system(size: 14, weight: .semibold, design: .rounded)).foregroundStyle(.white.opacity(dim ? 0.42 : 0.96)).lineLimit(1) }
+}
+
+private struct TimerCell: View {
+    let countdown = Countdown.shared
+    @Local private var choosing = false
+    var body: some View {
+        let mine = countdown.run.map { !$0.isFocus } ?? false
+        ZStack {
+            if mine { RunningCell(symbol: "timer").transition(.materialise) } else if choosing {
+                HStack(spacing: 5) {
+                    ForEach([5, 10, 20, 45], id: \.self) { m in
+                        Button { choosing = false; countdown.start(seconds: m * 60) } label: { Text("\(m)").font(.system(size: 13.5, weight: .semibold, design: .rounded)).frame(maxWidth: .infinity).frame(height: 36) }
+                            .buttonStyle(Lit(radius: 11, base: 0.09)).accessibilityLabel("\(m) minutes")
+                    }
+                }
+                .padding(.horizontal, 10).transition(.materialise)
+            } else {
+                Button { withAnimation(Motion.settle) { choosing = true } } label: { Cell { Label2(symbol: "timer", name: "Timer"); Line(text: "Start one", dim: true) } }.buttonStyle(Lit(radius: 18)).transition(.materialise)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity).card()
+    }
+}
+
+private struct FocusCell: View {
+    let countdown = Countdown.shared
+    var body: some View {
+        ZStack {
+            if countdown.run?.isFocus == true { RunningCell(symbol: "moon.fill").transition(.materialise) } else {
+                Button { countdown.start(seconds: 1500, focus: true) } label: {
+                    Cell { Label2(symbol: "moon.fill", name: "Focus", detail: countdown.sessionsToday > 0 ? "\(countdown.sessionsToday) today" : ""); Line(text: "Start 25 minutes", dim: true) }
+                }.buttonStyle(Lit(radius: 18)).transition(.materialise)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity).card()
+    }
+}
+
+private struct RunningCell: View {
+    let symbol: String
+    let countdown = Countdown.shared, theme = Theme.shared
+    var body: some View {
+        HStack(spacing: 4) {
+            VStack(alignment: .leading, spacing: 1) {
+                Label2(symbol: symbol, name: countdown.run?.label ?? "")
+                CountdownText(size: 20).foregroundStyle(theme.accent)
+            }
+            button(countdown.run?.pausedWith == nil ? "pause.fill" : "play.fill", countdown.run?.pausedWith == nil ? "Pause" : "Resume", countdown.togglePause)
+            button("xmark", "Stop", countdown.stop)
+        }
+        .padding(.leading, 14).padding(.trailing, 9)
+    }
+    private func button(_ s: String, _ name: String, _ run: @escaping () -> Void) -> some View {
+        Button(action: run) { Image(systemName: s).font(.system(size: 11, weight: .bold)).frame(width: 28, height: 28).background(.white.opacity(0.1), in: .circle) }.buttonStyle(Press(scale: 0.88)).accessibilityLabel(name)
+    }
+}
+
+private struct StashCell: View {
+    let shelf = Shelf.shared
+    @Local private var over = false
+    var body: some View {
+        Button { Island.shared.open(.shelf, pin: true) } label: {
+            HStack(spacing: 0) {
+                Cell {
+                    Label2(symbol: "square.stack.3d.up.fill", name: "Shelf", detail: shelf.files.count > 3 ? "\(shelf.files.count) items" : "")
+                    Line(text: shelf.files.first?.lastPathComponent ?? "Drop files here to keep them at hand", dim: shelf.files.isEmpty)
+                }
+                HStack(spacing: -9) { ForEach(shelf.files.prefix(3), id: \.self) { FileIcon(path: $0.path).frame(width: 34, height: 34) } }.padding(.trailing, shelf.files.isEmpty ? 0 : 14)
+            }
+        }
+        .buttonStyle(Lit(radius: 18, base: over ? 0.1 : 0)).card()
+        .onDrop(of: [.fileURL], isTargeted: $over) { take($0) }
+    }
+}
+
+private struct TasksCell: View {
+    let todos = Todos.shared
+    var body: some View {
+        Button { Island.shared.open(.tasks, pin: true) } label: {
+            Cell { Label2(symbol: "checkmark", name: "To do", detail: todos.open.isEmpty ? "" : "\(todos.open.count) left"); Line(text: todos.open.first?.text ?? "All done", dim: todos.open.isEmpty) }
+        }.buttonStyle(Lit(radius: 18)).card()
+    }
+}
+
+private struct GitHubCell: View {
+    let hub = GitHub.shared, theme = Theme.shared
+    var body: some View {
+        Button { Island.shared.open(.github, pin: true) } label: {
+            Cell {
+                Label2(symbol: "square.grid.4x3.fill", name: "GitHub", detail: hub.streak > 1 ? "\(hub.streak) days" : "")
+                if hub.year == nil { Line(text: "Add your graph", dim: true) } else {
+                    HStack(spacing: 3) {
+                        ForEach(Array((hub.year?.days ?? []).suffix(12).enumerated()), id: \.offset) { _, d in RoundedRectangle(cornerRadius: 2.5, style: .continuous).fill(GitHubView.shade(d.level, theme.accent)).frame(width: 9, height: 9) }
+                    }
+                    .frame(height: 17)
+                }
+            }
+        }.buttonStyle(Lit(radius: 18)).card()
+    }
+}
+
+// MARK: The week
 
 struct DayCard: View {
     let agenda = Agenda.shared, todos = Todos.shared, theme = Theme.shared, island = Island.shared
@@ -258,29 +318,36 @@ struct DayCard: View {
     @Namespace private var ns
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            Text(greeting).font(.system(size: 15, weight: .semibold)).lineLimit(1).padding(.leading, 4)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Label2(symbol: "calendar", name: Calendar.current.isDateInToday(day) ? "Today" : day.formatted(.dateTime.weekday(.wide)))
+                Button { NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Calendar.app")); island.close() } label: { Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: 10.5, weight: .bold)).foregroundStyle(.white.opacity(0.5)).frame(width: 24, height: 24) }
+                    .buttonStyle(Press()).accessibilityLabel("Open Calendar")
+            }
+            .padding(.leading, 4).frame(height: 18)
             HStack(spacing: 0) {
                 ForEach(agenda.week, id: \.self) { d in
                     let on = Calendar.current.isDate(d, inSameDayAs: day), today = Calendar.current.isDateInToday(d)
                     Button { withAnimation(Motion.select) { day = d } } label: {
                         VStack(spacing: 3) {
-                            Text(d, format: .dateTime.weekday(.narrow)).font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.45))
-                            Text(d, format: .dateTime.day()).font(.system(size: 13, weight: .semibold, design: .rounded)).foregroundStyle(today ? theme.accent : .white.opacity(0.9))
-                            HStack(spacing: 2) { ForEach(agenda.on(d).prefix(3)) { Circle().fill($0.color).frame(width: 3.5) } }.frame(height: 4)
+                            Text(d, format: .dateTime.weekday(.abbreviated)).font(.system(size: 11, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.55))
+                            Text(d, format: .dateTime.day()).font(.system(size: 13.5, weight: .semibold, design: .rounded)).foregroundStyle(today ? .black.opacity(0.85) : .white.opacity(0.94))
+                                .frame(width: 25, height: 25).background { if today { Circle().fill(theme.accent) } }
+                            HStack(spacing: 2.5) { ForEach(agenda.on(d).prefix(3)) { _ in Circle().fill(theme.accent).frame(width: 3.5) } }.frame(height: 4)
                         }
-                        .frame(maxWidth: .infinity).frame(height: 46)
-                        .background { if on { RoundedRectangle(cornerRadius: 11, style: .continuous).fill(.white.opacity(0.12)).matchedGeometryEffect(id: "day", in: ns) } }
+                        .frame(maxWidth: .infinity).frame(height: 57)
+                        .background { if on { RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.11)).matchedGeometryEffect(id: "day", in: ns) } }
+                        .contentShape(.rect)
                     }
-                    .buttonStyle(Press()).accessibilityLabel(d.formatted(.dateTime.weekday(.wide).day().month()))
+                    .buttonStyle(.plain).accessibilityLabel(d.formatted(.dateTime.weekday(.wide).day().month())).accessibilityAddTraits(on ? .isSelected : [])
                 }
             }
             rows.frame(maxHeight: .infinity, alignment: .top)
             HStack(spacing: 8) {
-                Image(systemName: trouble == nil ? "plus" : "exclamationmark.circle").font(.system(size: 11, weight: .bold)).foregroundStyle(trouble == nil ? .white.opacity(0.4) : .orange)
-                Field(text: $entry, placeholder: trouble ?? "Gym Fri 7am, or a thing to do", editing: { island.typing = $0 }, submit: add)
+                if trouble != nil { Image(systemName: "exclamationmark.circle").foregroundStyle(.orange) }
+                Field(text: $entry, placeholder: trouble ?? "Add: Dentist 3pm, or a thing to do", editing: { island.typing = $0 }, submit: add)
             }
-            .padding(.horizontal, 11).frame(height: 32).card(11)
+            .padding(.horizontal, 13).frame(height: 35).card(12)
         }
         .padding(12)
         .card()
@@ -289,49 +356,32 @@ struct DayCard: View {
     @ViewBuilder private var rows: some View {
         let events = agenda.on(day), today = Calendar.current.isDateInToday(day)
         // Past events have had their turn; what is left of today comes first.
-        let live = today ? events.filter { $0.allDay || $0.end > .now } + events.filter { !$0.allDay && $0.end <= .now } : events
-        let room = 5, tasks = today ? todos.items : []
-        let shown = Array(live.prefix(max(room - min(2, tasks.count), 1)))
-        VStack(spacing: 1) {
+        let sorted = today ? events.filter { $0.allDay || $0.end > .now } + events.filter { !$0.allDay && $0.end <= .now } : events
+        let room = 3
+        VStack(alignment: .leading, spacing: 5) {
             if !agenda.canRead {
                 Button(action: agenda.ask) {
-                    HStack(spacing: 9) {
-                        Image(systemName: "calendar").foregroundStyle(theme.accent)
-                        Text("Show my calendar here").font(.system(size: 12.5, weight: .semibold))
-                        Spacer(); Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).foregroundStyle(.white.opacity(0.35))
-                    }.padding(.horizontal, 10).frame(height: 32)
-                }.buttonStyle(Press(scale: 0.98))
+                    HStack {
+                        Text("Show my calendar here").font(.system(size: 13.5, weight: .semibold, design: .rounded))
+                        Spacer(); Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.4))
+                    }.padding(.horizontal, 13).frame(height: 35)
+                }.buttonStyle(Lit(radius: 12, base: 0.07))
+            } else if events.isEmpty {
+                Text(today ? "Nothing planned. Enjoy it." : "Nothing planned").font(.system(size: 13, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.42)).frame(maxWidth: .infinity, minHeight: 90)
             }
-            ForEach(shown) { e in
-                HStack(spacing: 9) {
-                    Capsule().fill(e.color).frame(width: 3, height: 15)
-                    Text(e.title).font(.system(size: 12.5, weight: .medium)).lineLimit(1)
+            ForEach(sorted.prefix(room)) { e in
+                HStack(spacing: 0) {
+                    Text(e.allDay ? "All day" : e.start.formatted(date: .omitted, time: .shortened)).foregroundStyle(.white.opacity(0.55)).frame(width: 82, alignment: .leading).monospacedDigit()
+                    Text(e.title)
                     Spacer(minLength: 6)
-                    Text(e.allDay ? "All day" : e.start.formatted(date: .omitted, time: .shortened)).font(.system(size: 11.5, design: .rounded)).monospacedDigit().foregroundStyle(.white.opacity(0.5))
+                    Circle().fill(e.color).frame(width: 6)
                 }
-                .padding(.horizontal, 6).frame(height: 24).opacity(today && !e.allDay && e.end <= .now ? 0.45 : 1)
+                .font(.system(size: 13.5, weight: .semibold, design: .rounded)).lineLimit(1)
+                .padding(.horizontal, 13).frame(height: 35).card(12, fill: 0.06)
+                .opacity(today && !e.allDay && e.end <= .now ? 0.5 : 1)
             }
-            ForEach(tasks.prefix(room - shown.count - (agenda.canRead ? 0 : 1))) { t in
-                Button { todos.finish(t) } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: t.done ? "checkmark.circle.fill" : "circle").contentTransition(.symbolEffect(.replace)).font(.system(size: 13)).foregroundStyle(t.done ? theme.accent : .white.opacity(0.4))
-                        Text(t.text).font(.system(size: 12.5, weight: .medium)).strikethrough(t.done).lineLimit(1).opacity(t.done ? 0.45 : 1)
-                        Spacer(minLength: 0)
-                    }.padding(.horizontal, 2).frame(height: 24)
-                }
-                .buttonStyle(Press(scale: 0.98)).transition(.opacity)
-            }
-            if agenda.canRead, live.isEmpty, tasks.isEmpty {
-                Text(today ? "Nothing planned. Enjoy it." : "Nothing planned").font(.system(size: 12.5)).foregroundStyle(.white.opacity(0.4)).frame(maxWidth: .infinity).padding(.top, 26)
-            }
+            if sorted.count > room { Text("\(sorted.count - room) more").font(.system(size: 12.5, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.5)).padding(.leading, 13) }
         }
-    }
-
-    private var greeting: String {
-        let h = Calendar.current.component(.hour, from: .now)
-        let hello = h < 5 ? "Still up" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"
-        let name = Demo.isOn ? "Alex" : NSFullUserName().split(separator: " ").first.map(String.init) ?? ""
-        return name.isEmpty ? hello : "\(hello), \(name.prefix(1).uppercased() + name.dropFirst())"
     }
 
     private func add() {
@@ -347,5 +397,37 @@ struct DayCard: View {
             withAnimation(Motion.select) { day = Calendar.current.startOfDay(for: .now) }
         }
         entry = ""
+    }
+}
+
+// MARK: Things to do
+
+struct TasksView: View {
+    let todos = Todos.shared, theme = Theme.shared, island = Island.shared
+    @Local private var entry = ""
+    var body: some View {
+        VStack(spacing: 12) {
+            PageHeader(title: "To do") { Text(todos.open.isEmpty ? "" : "\(todos.open.count) left").font(.system(size: 13, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.5)) }
+            ScrollView {
+                VStack(spacing: 5) {
+                    ForEach(todos.items) { t in
+                        Button { todos.finish(t) } label: {
+                            HStack(spacing: 11) {
+                                Image(systemName: t.done ? "checkmark.circle.fill" : "circle").contentTransition(.symbolEffect(.replace)).font(.system(size: 17)).foregroundStyle(t.done ? theme.accent : .white.opacity(0.4))
+                                Text(t.text).strikethrough(t.done).opacity(t.done ? 0.45 : 1).lineLimit(2).multilineTextAlignment(.leading)
+                                Spacer(minLength: 0)
+                            }
+                            .font(.system(size: 14, weight: .semibold, design: .rounded)).padding(.horizontal, 13).frame(minHeight: 42)
+                        }
+                        .buttonStyle(Lit(radius: 13, base: 0.06)).transition(.materialise).accessibilityValue(t.done ? "Done" : "To do")
+                    }
+                    if todos.items.isEmpty { Text("All done").font(.system(size: 13.5, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.42)).frame(maxWidth: .infinity, minHeight: 200) }
+                }
+            }
+            .scrollIndicators(.never)
+            Field(text: $entry, placeholder: "Add a thing to do", editing: { island.typing = $0 }, submit: { let s = entry.trimmingCharacters(in: .whitespaces); if !s.isEmpty { todos.add(s); entry = "" } })
+                .padding(.horizontal, 13).frame(height: 38).card(13)
+        }
+        .padding(18)
     }
 }

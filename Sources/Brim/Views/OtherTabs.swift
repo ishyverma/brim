@@ -9,37 +9,34 @@ struct ShelfView: View {
     let shelf = Shelf.shared, theme = Theme.shared
     @Local private var over = false
     var body: some View {
-        VStack(spacing: 10) {
-            HStack {
-                Text("Shelf").font(.system(size: 15, weight: .semibold))
-                Text(shelf.files.isEmpty ? "" : "\(shelf.files.count)").font(.system(size: 13, design: .rounded)).foregroundStyle(.white.opacity(0.45))
-                Spacer()
+        VStack(spacing: 12) {
+            PageHeader(title: "Shelf") {
                 if !shelf.files.isEmpty {
                     small("AirDrop", "dot.radiowaves.up.forward", shelf.airDrop)
                     small("Clear", "xmark", shelf.clear)
                 }
             }
-            .frame(height: 26)
             ZStack {
-                RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.white.opacity(over ? 0.13 : 0.07))
+                RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.white.opacity(over ? 0.13 : 0.06))
                 if shelf.files.isEmpty {
-                    VStack(spacing: 7) {
-                        Image(systemName: "tray.and.arrow.down.fill").font(.system(size: 22)).foregroundStyle(theme.accent)
-                        Text("Drag files to the pill to keep them at hand").font(.system(size: 12.5)).foregroundStyle(.white.opacity(0.55))
+                    VStack(spacing: 9) {
+                        Image(systemName: "tray.and.arrow.down.fill").font(.system(size: 24)).foregroundStyle(theme.accent)
+                        Text("Drag files to the pill to keep them at hand").font(.system(size: 13, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.55))
                     }
                 } else {
-                    ScrollView(.horizontal) {
-                        HStack(spacing: 4) { ForEach(shelf.files, id: \.self) { FileTile(url: $0).transition(.scale(scale: 0.7).combined(with: .opacity)) } }.padding(.horizontal, 10)
+                    ScrollView {
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 4), spacing: 4) { ForEach(shelf.files, id: \.self) { FileTile(url: $0).transition(.scale(scale: 0.8).combined(with: .opacity)) } }.padding(8)
                     }
                     .scrollIndicators(.never)
                 }
             }
             .animation(.easeOut(duration: 0.12), value: over)
         }
+        .padding(18)
         .onDrop(of: [.fileURL], isTargeted: $over) { take($0) }
     }
     private func small(_ s: String, _ symbol: String, _ run: @escaping () -> Void) -> some View {
-        Button(action: run) { Label(s, systemImage: symbol).font(.system(size: 11.5, weight: .semibold)).padding(.horizontal, 10).frame(height: 26).background(.white.opacity(0.09), in: .capsule) }.buttonStyle(Press())
+        Button(action: run) { Label(s, systemImage: symbol).font(.system(size: 12, weight: .semibold, design: .rounded)).padding(.horizontal, 11).frame(height: 28).background(.white.opacity(0.09), in: .capsule) }.buttonStyle(Press())
     }
 }
 
@@ -94,7 +91,7 @@ struct DropView: View {
         .background(theme.accent.opacity(over ? 0.18 : 0.05), in: .rect(cornerRadius: 18, style: .continuous))
         .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(theme.accent.opacity(over ? 0.9 : 0.35), style: .init(lineWidth: 1.5, dash: [6, 5])) }
         .padding(12)
-        .frame(width: 400, height: 150)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .animation(Motion.bounce, value: over)
         .contentShape(.rect)
         .onDrop(of: [.fileURL], isTargeted: $over) { p in
@@ -112,7 +109,7 @@ struct ControlsView: View {
     var body: some View {
         VStack(spacing: 10) {
             HStack {
-                TimelineView(.everyMinute) { Text($0.date, format: .dateTime.weekday(.wide).day().month(.wide)).font(.system(size: 15, weight: .semibold)) }
+                TimelineView(.everyMinute) { Text($0.date, format: .dateTime.weekday(.wide).day().month(.wide)).font(.system(size: 18, weight: .semibold, design: .rounded)) }
                 Spacer()
                 Button { Island.shared.open(.settings, pin: true) } label: { Image(systemName: "gearshape.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white.opacity(0.7)).frame(width: 30, height: 30).background(.white.opacity(0.09), in: .circle) }
                     .buttonStyle(Press(scale: 0.9)).accessibilityLabel("Settings")
@@ -139,8 +136,9 @@ struct ControlsView: View {
                 Spacer()
                 Text(system.output).foregroundStyle(.white.opacity(0.5)).lineLimit(1)
             }
-            .font(.system(size: 12, weight: .medium)).padding(.horizontal, 6).frame(height: 18)
+            .font(.system(size: 12.5, weight: .medium, design: .rounded)).padding(.horizontal, 6).frame(height: 18)
         }
+        .padding(18)
     }
     private var power: String {
         guard let m = system.minutesLeft else { return system.charging ? "Plugged in" : "" }
@@ -164,13 +162,14 @@ struct VitalsView: View {
     var body: some View {
         VStack(spacing: 10) {
             HStack {
-                Text("This Mac").font(.system(size: 15, weight: .semibold))
+                Text("This Mac").font(.system(size: 18, weight: .semibold, design: .rounded))
                 Spacer()
                 Button { NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Activity Monitor.app")); Island.shared.close() } label: { Text("Activity Monitor").font(.system(size: 11.5, weight: .semibold)).padding(.horizontal, 11).frame(height: 26).background(.white.opacity(0.09), in: .capsule) }.buttonStyle(Press())
             }
             .padding(.leading, 4).frame(height: 26)
             VitalsGrid()
         }
+        .padding(18)
     }
 }
 
@@ -288,7 +287,7 @@ struct PaintingsView: View {
     var body: some View {
         VStack(spacing: 10) {
             HStack {
-                Text("Paintings").font(.system(size: 15, weight: .semibold))
+                Text("Paintings").font(.system(size: 18, weight: .semibold, design: .rounded))
                 Text("Hang one, and Brim takes its colours").font(.system(size: 12)).foregroundStyle(.white.opacity(0.45))
                 Spacer()
                 Button { if let p = Painting.all.filter({ $0.id != gallery.hung }).randomElement() { gallery.hang(p) } } label: {
@@ -298,6 +297,7 @@ struct PaintingsView: View {
             .frame(height: 26)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) { ForEach(Painting.all) { PaintingTile(painting: $0) } }
         }
+        .padding(18)
     }
 }
 
@@ -337,68 +337,130 @@ private struct PaintingTile: View {
 
 struct SettingsView: View {
     @Bindable var prefs = Prefs.shared
-    let search = Search.shared
+    let search = Search.shared, switcher = Switcher.shared, theme = Theme.shared
     @Local private var login = SMAppService.mainApp.status == .enabled
     @Local private var city = Prefs.shared.city
+    @Local private var github = Prefs.shared.github
 
     var body: some View {
-        VStack(spacing: 10) {
-            HStack(alignment: .top, spacing: 12) {
-                VStack(spacing: 0) {
-                    row("Search shortcut", prefs.searchKey.takenByMac ? "macOS is using this one. Free it in Keyboard settings." : nil) { Cycle(value: $prefs.searchKey, all: HotKey.Choice.allCases, name: \.label) }
-                        .onChange(of: prefs.searchKey) { HotKey.setSearch() }
-                    line
-                    row("Windows make room for the bar", Switcher.shared.canReach ? "And ⌥Tab reaches every window" : "Needs Accessibility. Until then the bar slides away") {
-                        if !Switcher.shared.canReach { Button("Allow") { Switcher.shared.askToReach() }.controlSize(.small) } else { Image(systemName: "checkmark").foregroundStyle(Theme.shared.accent) }
-                    }
-                    line
-                    row("Put the Dock away", "It comes back when you quit Brim") { Toggle("", isOn: $prefs.replacesDock) }.onChange(of: prefs.replacesDock) { Panel.shared.applyDock() }
-                    line
-                    row("Open the pill when I point at it") { Toggle("", isOn: $prefs.opensOnHover) }
-                    line
-                    row("Town for the weather") {
-                        Field(text: $city, placeholder: Weather.shared.place, size: 12, editing: { Island.shared.typing = $0 }, submit: { prefs.city = city; Weather.shared.refresh(force: true) }).frame(width: 110)
-                    }
-                }
-                .card()
-                VStack(spacing: 0) {
-                    row("Open at login") { Toggle("", isOn: $login) }
-                        .onChange(of: login) { _, on in
-                            do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch { login = SMAppService.mainApp.status == .enabled }
+        VStack(spacing: 12) {
+            PageHeader(title: "Settings") {
+                Button { NSApp.terminate(nil) } label: { Text("Quit Brim").font(.system(size: 12, weight: .semibold, design: .rounded)).padding(.horizontal, 12).frame(height: 28).background(.white.opacity(0.09), in: .capsule) }.buttonStyle(Press())
+            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    section("Islands", "Drag them along the bar to arrange them. Drag apps too, and pull one off to remove it.") {
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible())], spacing: 6) {
+                            ForEach(Widget.allCases.filter { $0 != .pill && $0 != .apps }) { w in
+                                let on = prefs.row.contains(w)
+                                Button { prefs.toggle(w) } label: {
+                                    HStack(spacing: 9) {
+                                        Image(systemName: w.symbol).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(on ? theme.accent : .white.opacity(0.4)).frame(width: 20)
+                                        Text(w.name).foregroundStyle(.white.opacity(on ? 0.95 : 0.55))
+                                        Spacer()
+                                        Image(systemName: on ? "checkmark.circle.fill" : "plus.circle").contentTransition(.symbolEffect(.replace)).foregroundStyle(on ? theme.accent : .white.opacity(0.35))
+                                    }
+                                    .font(.system(size: 13, weight: .semibold, design: .rounded)).padding(.horizontal, 12).frame(height: 40)
+                                }
+                                .buttonStyle(Lit(radius: 13, base: 0.06)).accessibilityAddTraits(on ? .isSelected : [])
+                            }
                         }
-                    line
-                    row("Lyrics in the pill", "Looks songs up on lrclib.net") { Toggle("", isOn: $prefs.lyrics) }.onChange(of: prefs.lyrics) { Media.shared.fetchLyrics() }
-                    line
-                    row("Colours from the wallpaper", "Pick a painting to change them") { Button("Choose") { Island.shared.open(.paintings, pin: true) }.controlSize(.small) }
-                    line
-                    row("Search my folders", "Desktop, Documents, Downloads, media") { Toggle("", isOn: $prefs.personalFolders) }.onChange(of: prefs.personalFolders) { search.reindex() }
-                    line
-                    row("Window previews", Switcher.shared.canSee ? "On" : "Needs Screen Recording") {
-                        if !Switcher.shared.canSee { Button("Allow") { Switcher.shared.askToSee() }.controlSize(.small) } else { Image(systemName: "checkmark").foregroundStyle(Theme.shared.accent) }
+                    }
+                    section("The bar") {
+                        rows {
+                            row("Size") { Pick(all: Prefs.Size.allCases, value: $prefs.size, name: \.name) }
+                            row("Place") { Pick(all: [Side.bottom, .top], value: Binding(get: { prefs.atTop ? .top : .bottom }, set: { prefs.atTop = $0 == .top; Panel.shared.place() }), name: \.name) }
+                            row("Icons grow under the pointer") { Toggle("", isOn: $prefs.magnifies) }
+                            row("Unread counts on apps") { Toggle("", isOn: $prefs.badges) }
+                            row("The pill opens when I point at it") { Toggle("", isOn: $prefs.opensOnHover) }
+                            row("Put the Dock away", "It comes back when you quit Brim") { Toggle("", isOn: $prefs.replacesDock) }.onChange(of: prefs.replacesDock) { Panel.shared.applyDock() }
+                            row("Open at login") { Toggle("", isOn: $login) }
+                                .onChange(of: login) { _, on in
+                                    do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch { login = SMAppService.mainApp.status == .enabled }
+                                }
+                        }
+                    }
+                    section("Windows") {
+                        rows {
+                            row("Windows make room for the bar", switcher.canReach ? "And ⌥Tab reaches every window" : "Needs Accessibility. Until then the bar slides away") { allow(switcher.canReach, switcher.askToReach) }
+                            row("Pictures of windows", switcher.canSee ? "Rest on a running app to see them" : "Needs Screen Recording") { allow(switcher.canSee, switcher.askToSee) }
+                        }
+                    }
+                    section("Keys") {
+                        rows {
+                            row("Search", prefs.searchKey.takenByMac ? "macOS is using this one. Free it in Keyboard settings." : nil) { Cycle(value: $prefs.searchKey, all: HotKey.Choice.allCases, name: \.label) }.onChange(of: prefs.searchKey) { HotKey.setSearch() }
+                            row("Switch windows") { Key("⌥Tab") }
+                            row("Walk along the apps", "Arrows to move, Return to open, or type a letter") { Key("⌃⌥D") }
+                        }
+                    }
+                    section("What it knows") {
+                        rows {
+                            row("GitHub name") { entry($github, "Your name there") { prefs.github = github.trimmingCharacters(in: .whitespaces); GitHub.shared.refresh(force: true) } }
+                            row("Town for the weather") { entry($city, Weather.shared.place) { prefs.city = city; Weather.shared.refresh(force: true) } }
+                            row("Lyrics in the pill", "Looks songs up on lrclib.net") { Toggle("", isOn: $prefs.lyrics) }.onChange(of: prefs.lyrics) { Media.shared.fetchLyrics() }
+                            row("Search my own folders", "Desktop, Documents, Downloads, media") { Toggle("", isOn: $prefs.personalFolders) }.onChange(of: prefs.personalFolders) { search.reindex() }
+                        }
+                        Text(search.indexing ? "Reading file names…" : "\(search.fileCount.formatted()) file names in memory. None leave this Mac.").font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.42)).padding(.leading, 4)
                     }
                 }
-                .card()
+                .toggleStyle(Switch()).labelsHidden().padding(.top, 4)
             }
-            .toggleStyle(Switch()).controlSize(.small).labelsHidden()
-            HStack {
-                Text(search.indexing ? "Reading file names…" : "\(search.fileCount.formatted()) file names in memory. None leave this Mac.").font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.45))
-                Spacer()
-                Button { NSApp.terminate(nil) } label: { Text("Quit Brim").font(.system(size: 11.5, weight: .semibold)).padding(.horizontal, 12).frame(height: 26).background(.white.opacity(0.09), in: .capsule) }.buttonStyle(Press())
+            .scrollIndicators(.never)
+            .clipShape(.rect(cornerRadius: 18, style: .continuous))
+        }
+        .padding(18)
+    }
+    private enum Side: Identifiable { case bottom, top; var id: Self { self }; var name: String { self == .top ? "Top" : "Bottom" } }
+
+    private func section(_ title: String, _ detail: String? = nil, @ViewBuilder _ content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.system(size: 13, weight: .semibold, design: .rounded)).foregroundStyle(.white.opacity(0.6))
+                if let detail { Text(detail).font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.42)).fixedSize(horizontal: false, vertical: true) }
             }
-            .padding(.horizontal, 4)
+            .padding(.leading, 4)
+            content()
         }
     }
-    private var line: some View { Rectangle().fill(.white.opacity(0.06)).frame(height: 1).padding(.leading, 12) }
+    private func rows(@ViewBuilder _ content: () -> some View) -> some View { VStack(spacing: 0) { content() }.padding(.vertical, 4).card(18, fill: 0.06) }
     private func row(_ name: String, _ detail: String? = nil, @ViewBuilder _ control: () -> some View) -> some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 1) {
-                Text(name).font(.system(size: 12.5, weight: .medium))
-                if let detail { Text(detail).font(.system(size: 10.5)).foregroundStyle(.white.opacity(0.45)).lineLimit(2) }
+                Text(name).font(.system(size: 13.5, weight: .medium, design: .rounded))
+                if let detail { Text(detail).font(.system(size: 11.5, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.45)) }
             }
             Spacer(minLength: 4)
             control().fixedSize()
         }
-        .padding(.horizontal, 12).frame(height: 60)
+        .lineLimit(1).padding(.horizontal, 14).frame(height: detail == nil ? 42 : 52)
+        .accessibilityElement(children: .combine)
+    }
+    private func entry(_ text: Binding<String>, _ hint: String, _ done: @escaping () -> Void) -> some View {
+        Field(text: text, placeholder: hint, size: 12.5, editing: { Island.shared.typing = $0; if !$0 { done() } }, submit: done).padding(.horizontal, 10).frame(width: 140, height: 28).background(.white.opacity(0.08), in: .rect(cornerRadius: 9, style: .continuous))
+    }
+    @ViewBuilder private func allow(_ on: Bool, _ ask: @escaping () -> Void) -> some View {
+        if on { Image(systemName: "checkmark.circle.fill").font(.system(size: 15)).foregroundStyle(theme.accent) } else {
+            Button(action: ask) { Text("Allow").font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(.black.opacity(0.85)).padding(.horizontal, 13).frame(height: 26).background(theme.accent, in: .capsule) }.buttonStyle(Press())
+        }
+    }
+}
+
+/// A few choices side by side.
+struct Pick<T: Identifiable & Equatable>: View {
+    let all: [T]
+    @Binding var value: T
+    let name: (T) -> String
+    @Namespace private var ns
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(all) { x in
+                Button { withAnimation(Motion.select) { value = x } } label: {
+                    Text(name(x)).font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(.white.opacity(x == value ? 1 : 0.5)).padding(.horizontal, 11).frame(height: 24)
+                        .background { if x == value { Capsule().fill(.white.opacity(0.18)).matchedGeometryEffect(id: "on", in: ns) } }.contentShape(.rect)
+                }.buttonStyle(.plain).accessibilityAddTraits(x == value ? .isSelected : [])
+            }
+        }
+        .padding(2).background(.white.opacity(0.07), in: .capsule)
     }
 }
 
@@ -406,41 +468,35 @@ struct SettingsView: View {
 
 struct WelcomeView: View {
     let island = Island.shared, theme = Theme.shared
-    @Local private var shown = 0
     var body: some View {
-        VStack(spacing: 18) {
-            VStack(spacing: 4) {
-                Text("This is Brim").font(.system(size: 26, weight: .semibold)).tracking(-0.4)
-                Text("Your Dock, in islands. Quit and the old one comes back.").font(.system(size: 14)).foregroundStyle(.white.opacity(0.55))
+        VStack(spacing: 20) {
+            VStack(spacing: 5) {
+                Text("This is Brim").font(.system(size: 27, weight: .semibold, design: .rounded)).tracking(-0.4)
+                Text("Your Dock, in islands. Quit and the old one comes back.").font(.system(size: 13.5, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.55))
             }
-            .modifier(Materialise(hidden: shown < 1, offset: CGSize(width: 0, height: 10)))
             VStack(spacing: 4) {
-                hint(1, "cursorarrow.rays", "Point at the pill in the middle", "Music, weather, a timer and your day")
-                hint(2, "magnifyingglass", "Press \(Prefs.shared.searchKey.label)", "Apps, files, sums, or “timer 10 min”")
-                hint(3, "rectangle.on.rectangle", "Hold ⌥ and press Tab", "Every window, by name")
-                hint(4, "capsule.fill", "Click any island", "Controls, this Mac, and paintings to hang")
+                hint("cursorarrow.rays", "Point at the pill", "Your day, music, a timer and your files")
+                hint("hand.draw.fill", "Drag anything along the bar", "Islands and apps go where you put them")
+                hint("magnifyingglass", "Press \(Prefs.shared.searchKey.label)", "Apps, files, sums, or “timer 10 min”")
+                hint("rectangle.on.rectangle", "Hold ⌥ and press Tab", "Every window, by name")
+                hint("cursorarrow.click.2", "Right-click the bar", "Add islands, change its size, or quit")
             }
             Button { Prefs.shared.welcomed = true; island.open(.today, pin: true) } label: {
-                Text("Take a look").font(.system(size: 13, weight: .semibold)).foregroundStyle(.black.opacity(0.85)).padding(.horizontal, 20).frame(height: 34).background(theme.accent, in: .capsule)
+                Text("Take a look").font(.system(size: 14, weight: .semibold, design: .rounded)).foregroundStyle(.black.opacity(0.85)).padding(.horizontal, 22).frame(height: 38).background(theme.accent, in: .capsule)
             }
-            .buttonStyle(Press()).modifier(Materialise(hidden: shown < 6))
+            .buttonStyle(Press())
         }
-        .padding(.top, 26)
-        .frame(width: 480, height: 372, alignment: .top)
-        .task {
-            for i in 1...6 { withAnimation(Motion.settle) { shown = i }; try? await Task.sleep(for: .milliseconds(70)) }
-        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
-    private func hint(_ n: Int, _ symbol: String, _ title: String, _ detail: String) -> some View {
+    private func hint(_ symbol: String, _ title: String, _ detail: String) -> some View {
         HStack(spacing: 14) {
             Image(systemName: symbol).font(.system(size: 16, weight: .semibold)).foregroundStyle(theme.accent).frame(width: 28)
             VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.system(size: 13.5, weight: .semibold))
-                Text(detail).font(.system(size: 12)).foregroundStyle(.white.opacity(0.5))
+                Text(title).font(.system(size: 14, weight: .semibold, design: .rounded))
+                Text(detail).font(.system(size: 12.5, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.5))
             }
             Spacer()
         }
         .frame(width: 330, height: 42)
-        .modifier(Materialise(hidden: shown < n + 1, offset: CGSize(width: 0, height: 10)))
     }
 }

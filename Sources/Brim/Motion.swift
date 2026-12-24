@@ -3,43 +3,71 @@ import SwiftUI
 
 /// Every movement in Brim comes from here.
 ///
-/// Things you reach for with the pointer get a little life. Things you summon from the keyboard,
-/// many times a day, get out of the way: quick, and with no bounce.
-enum Motion {
-    static var reduced: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
-    private static func spring(_ response: Double, _ damping: Double) -> Animation {
-        reduced ? .easeOut(duration: 0.15) : .spring(response: response * Demo.slow, dampingFraction: damping)
+/// Islands move by Core Animation springs: Brim says once where something is going and the window server draws
+/// every frame of the way, so a busy Mac, or a busy Brim, cannot make them stutter.
+struct Glide {
+    var response: Double, damping: Double
+    var swiftUI: Animation { Motion.reduced ? .easeOut(duration: 0.12) : .spring(response: response * Demo.slow, dampingFraction: damping) }
+
+    /// Each spring carries the distance still to go down to nothing, on top of whatever is already moving. That is
+    /// what lets a movement turn round halfway without a jump or a stop.
+    func add(_ path: String, from delta: CGFloat, to layer: CALayer?) {
+        guard abs(delta) > 0.01, let layer, !Motion.reduced else { return }
+        let a = CASpringAnimation(perceptualDuration: response * Demo.slow, bounce: 1 - damping)
+        a.keyPath = path
+        a.fromValue = delta; a.toValue = 0; a.isAdditive = true
+        a.preferredFrameRateRange = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
+        layer.add(a, forKey: nil)
     }
-    /// The island opening under the pointer.
-    static var open: Animation { spring(0.42, 0.78) }
-    /// And folding away: no overshoot, or it would dip below its neighbours.
-    static var close: Animation { spring(0.34, 1) }
-    /// Search and the switcher.
-    static var summon: Animation { spring(0.22, 0.92) }
-    /// Moving between tabs, and content changing size.
-    static var move: Animation { spring(0.34, 0.88) }
-    static var select: Animation { spring(0.16, 0.95) }
-    static var settle: Animation { spring(0.35, 1) }
-    static var magnify: Animation { spring(0.2, 0.85) }
-    static var bounce: Animation { spring(0.4, 0.68) }
 }
 
-/// Content comes into focus as the shape makes room for it.
+enum Motion {
+    static var reduced: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+
+    /// Opening under the pointer: a touch of life.
+    static let opening = Glide(response: 0.36, damping: 0.84)
+    /// Folding away: quicker, and no overshoot.
+    static let closing = Glide(response: 0.28, damping: 1)
+    /// Search and the switcher come from the keyboard, many times a day. They get out of the way.
+    static let summoning = Glide(response: 0.2, damping: 1)
+    /// Neighbours making room, and changes of size.
+    static let making = Glide(response: 0.3, damping: 0.92)
+    /// Let go of in the air.
+    static let landing = Glide(response: 0.32, damping: 0.74)
+
+    // The same feel for what moves inside a panel.
+    static var summon: Animation { summoning.swiftUI }
+    static var select: Animation { Glide(response: 0.16, damping: 0.95).swiftUI }
+    static var settle: Animation { Glide(response: 0.32, damping: 1).swiftUI }
+    static var bounce: Animation { Glide(response: 0.36, damping: 0.72).swiftUI }
+}
+
+extension CALayer {
+    /// A plain fade, for things that only appear or leave.
+    func fade(from old: Float, over seconds: Double) {
+        guard abs(old - opacity) > 0.001 else { return }
+        let a = CABasicAnimation(keyPath: "opacity")
+        a.fromValue = old - opacity; a.toValue = 0; a.isAdditive = true
+        a.duration = seconds * Demo.slow; a.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0, 0, 1)
+        add(a, forKey: nil)
+    }
+}
+
+/// Content comes into focus as it arrives.
 struct Materialise: ViewModifier {
     let hidden: Bool
     var offset: CGSize = .zero
     func body(content: Content) -> some View {
         content
-            .scaleEffect(hidden && !Motion.reduced ? 0.95 : 1, anchor: .top)
+            .scaleEffect(hidden && !Motion.reduced ? 0.96 : 1)
             .offset(hidden && !Motion.reduced ? offset : .zero)
-            .blur(radius: hidden && !Motion.reduced ? 10 : 0)
             .opacity(hidden ? 0 : 1)
     }
 }
 
 extension AnyTransition {
     static var materialise: AnyTransition {
-        .asymmetric(insertion: .modifier(active: Materialise(hidden: true, offset: CGSize(width: 0, height: -10)), identity: Materialise(hidden: false)),
-                    removal: .modifier(active: Materialise(hidden: true), identity: Materialise(hidden: false)).animation(.easeOut(duration: 0.12 * Demo.slow)))
+        .asymmetric(insertion: .modifier(active: Materialise(hidden: true, offset: CGSize(width: 0, height: 6)), identity: Materialise(hidden: false)),
+                    removal: .opacity.animation(.easeOut(duration: 0.1 * Demo.slow)))
     }
 }

@@ -36,6 +36,7 @@ struct Result: Identifiable {
 
     struct App { let name: String, path: String, id: String }
     static let rowHeight: CGFloat = 46
+    static let tallest: CGFloat = 58 + 8 * rowHeight + 40
     var height: CGFloat { 58 + CGFloat(results.count) * Self.rowHeight + (results.isEmpty ? 4 : 40) }
 
     // MARK: Habits
@@ -154,8 +155,8 @@ struct Result: Identifiable {
         let t = clock.duration(to: .now)
         took = Double(t.components.attoseconds) / 1e15 + Double(t.components.seconds) * 1000
         let resize = out.count != results.count && Island.shared.surface == .search
-        withAnimation(resize ? Motion.summon : nil) { results = out; selected = 0 }
-        if resize { Island.shared.lookAgain(Motion.summon) }
+        results = out; selected = 0
+        if resize { Bar.shared.apply(Motion.summoning) }
     }
 
     private static func short(_ path: String) -> String {

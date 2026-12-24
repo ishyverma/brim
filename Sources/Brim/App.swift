@@ -24,7 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AppBar.shared.start()
         Panel.shared.show()
         System.shared.start()
-        Island.shared.warm()
+        Bar.shared.warm()
         if Demo.isOn { return Demo.run() }
 
         Agenda.shared.start()
@@ -37,6 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         HotKey.install()
         if Prefs.shared.replacesDock { Panel.shared.applyDock() } else { SystemDock.restore() }
         Room.shared.start()
+        GitHub.shared.refresh()
         if !Prefs.shared.welcomed {
             Task { try? await Task.sleep(for: .seconds(0.8)); Island.shared.show(.welcome) }
         }
@@ -71,29 +72,27 @@ enum Demo {
         let island = Island.shared, search = Search.shared
         Switcher.shared.demo()
         let words = ["term", "18% of 240", "Gym Fri 7am", "zzzzqqq", "a", "timer 10 min", ""]
-        var wrong = 0, name = ""
+        var wrong = 0, trail: [String] = []
         let runs = 60
         for run in 1...runs {
-            for _ in 0..<Int.random(in: 1...3) {
-                switch Int.random(in: 0..<7) {
-                case 0, 1: name = "search"; if island.surface != .search { island.toggleSearch() }; search.query = words.randomElement()!
-                case 2: name = "tab"; island.open(Tab.allCases.randomElement()!)
-                case 3: name = "switcher"; island.show(.switcher)
-                case 4: name = "drop"; island.show(.drop)
-                case 5: name = "notice"; island.show(.rest); island.announce(.added("Copied 43.2"))
-                default: name = "rest"; island.show(.rest)
+            trail = []
+            for _ in 0..<Int.random(in: 1...4) {
+                switch Int.random(in: 0..<9) {
+                case 0, 1: trail.append("search"); if island.surface != .search { island.toggleSearch() }; search.query = words.randomElement()!
+                case 2, 3: let t = Tab.allCases.randomElement()!; trail.append(t.rawValue); island.open(t)
+                case 4: trail.append("switcher"); island.show(.switcher)
+                case 5: trail.append("drop"); island.show(.drop)
+                case 6: trail.append("notice"); island.show(.rest); island.announce(.added("Copied 43.2"))
+                case 7: trail.append("carry"); island.show(.rest); let w = Widget.allCases.filter { island.homes[$0] != nil }.randomElement()!; island.carry(w, to: .random(in: 100...1400)); try? await Task.sleep(for: .milliseconds(30)); island.putDown()
+                default: trail.append("rest"); island.show(.rest)
                 }
                 if Bool.random() { try? await Task.sleep(for: .milliseconds(Int.random(in: 5...120))) }
             }
-            try? await Task.sleep(for: .milliseconds(650))
-            let frames = island.frames
-            let off = Isle.allCases.filter { i in
-                let want = frames[i]!.size, have = SlabView.drawn[i]?.bounds.size ?? .zero
-                return abs(want.width - have.width) > 1 || abs(want.height - have.height) > 1
-            }
-            if !off.isEmpty { wrong += 1; print("run \(run) \(name): wrong size", off.map { "\($0) drawn \(SlabView.drawn[$0]?.bounds.size ?? .zero) should be \(frames[$0]!.size)" }) }
+            try? await Task.sleep(for: .milliseconds(900))
+            let off = Bar.shared.mistakes()
+            if !off.isEmpty { wrong += 1; print("run \(run) \(trail.joined(separator: " > ")):", off.joined(separator: "; ")) }
         }
-        print("\(runs - wrong) of \(runs) settled at the right size")
+        print("\(runs - wrong) of \(runs) settled right")
         NSApp.terminate(nil)
     }
 
@@ -112,25 +111,42 @@ enum Demo {
         }
         func rest(_ s: Double) async { try? await Task.sleep(for: .seconds(s)) }
         Switcher.shared.demo()
+        await rest(2)
         for round in 1...2 {
-            print("-- round \(round)")
-            time("open") { island.open(.today) }; await rest(0.9)
-            for t in [Tab.shelf, .settings, .controls, .vitals, .paintings, .today] { time("tab " + t.rawValue) { island.open(t) }; await rest(0.6) }
+            print("-- round \(round) \(CACurrentMediaTime())")
+            time("open") { island.open(.today) }; await rest(0.8)
+            for t in [Tab.shelf, .settings, .controls, .vitals, .paintings, .github, .today] { time("tab " + t.rawValue) { island.open(t) }; await rest(0.5) }
             // Changed its mind halfway: the shape has to turn round without a jump.
-            time("close") { island.close() }; await rest(0.12); time("reopen") { island.open(.today) }; await rest(0.12); time("close again") { island.close() }; await rest(0.7)
+            time("close") { island.close() }; await rest(0.12); time("reopen") { island.open(.today) }; await rest(0.12); time("close again") { island.close() }; await rest(0.6)
             time("search") { island.toggleSearch() }; await rest(0.4)
             for q in ["t", "te", "ter", "term"] { time("  type " + q) { Search.shared.query = q }; await rest(0.09) }
             await rest(0.4); time("search closes") { island.close() }; await rest(0.5)
             time("switcher") { island.show(.switcher) }; await rest(0.3)
             for _ in 0..<3 { time("  next") { Switcher.shared.move(1) }; await rest(0.12) }
-            time("switcher closes") { island.show(.rest) }; await rest(0.6)
+            time("switcher closes") { island.show(.rest) }; await rest(0.5)
         }
+        // The pointer sweeps along the apps.
+        let w = island.frames[.apps]!.width
+        var spent: [Double] = []
+        for i in 0..<240 {
+            let t = ContinuousClock.now
+            Bar.shared.apps.pointer(w * (0.5 - 0.45 * cos(Double(i) / 24)))
+            CATransaction.flush()
+            spent.append(Double(t.duration(to: .now).components.attoseconds) / 1e15)
+            try? await Task.sleep(for: .milliseconds(8))
+        }
+        spent.sort()
+        print(String(format: "following the pointer: median %.2f ms, 95%% within %.2f ms", spent[120], spent[228]))
+        // While Brim itself is stuck for 40 ms out of every 50, the islands still move.
+        print("-- blocked \(CACurrentMediaTime())"); fflush(stdout)
+        for i in 0..<8 { if i % 2 == 0 { island.open(.today) } else { island.close() }; CATransaction.flush(); for _ in 0..<10 { usleep(40_000); await rest(0.01) } }
         fflush(stdout)
         NSApp.terminate(nil)
     }
 
     static func run() {
         Weather.shared.demo(); Agenda.shared.demo(); Todos.shared.demo(); Shelf.shared.demo()
+        if !arguments.contains("--no-github") { GitHub.shared.demo() }
         let island = Island.shared
         if arguments.contains("--music") || surface == "music" { Media.shared.demo() }
         if arguments.contains("--timer") || surface == "timer" { Countdown.shared.start(seconds: 754, label: "Tea") }
@@ -144,10 +160,11 @@ enum Demo {
                 for n in 1...query.count { try? await Task.sleep(for: .milliseconds(120)); Search.shared.query = String(query.prefix(n)) }
             case "switcher": Switcher.shared.demo(); island.show(.switcher)
             case "drop": island.show(.drop)
-            case "bar": if let x = value("--pointer").flatMap(Double.init) { AppBar.shared.pointer = x }
+            case "bar": if let x = value("--pointer").flatMap(Double.init) { Bar.shared.apps.pointer(x) }
             case "welcome": island.show(.welcome)
             case "song": Media.shared.demo(); island.announce(.song)
             case "power": island.announce(.power(charging: true, level: 66))
+            case "allowed": print("accessibility", AXIsProcessTrusted(), "screen recording", CGPreflightScreenCaptureAccess()); fflush(stdout); NSApp.terminate(nil)
             case "tour": await tour()
             case "check": await check()
             case "front":

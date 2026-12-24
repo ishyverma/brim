@@ -1,46 +1,51 @@
 import SwiftUI
 
 struct SearchView: View {
+    static let width: CGFloat = 620
     @Bindable var search = Search.shared
     let island = Island.shared, theme = Theme.shared
 
     /// The field stays put at the bottom edge and the results rise from it, the best one nearest.
     var body: some View {
-        let _ = island.turn
+        let top = Prefs.shared.atTop
         VStack(spacing: 0) {
-            if !search.results.isEmpty {
-                HStack(spacing: 6) {
-                    Key("↑↓"); Text("move")
-                    Key("⌘↩").padding(.leading, 6); Text("show in Finder")
-                    Spacer()
-                    Text(search.indexing ? "Reading file names…" : String(format: "%.1f ms", search.took) + (search.fileCount > 0 ? " for \(search.fileCount.formatted()) files" : "")).monospacedDigit()
-                }
-                .font(.system(size: 11)).foregroundStyle(.white.opacity(0.38)).padding(.horizontal, 20).frame(height: 40)
-            }
+            if top { field } else if !search.results.isEmpty { hints }
             VStack(spacing: 0) {
                 // Numbered, not named: a new list redraws the rows it has instead of making new ones.
-                ForEach(Array(search.results.enumerated().reversed()), id: \.offset) { i, r in
+                ForEach(top ? Array(search.results.enumerated()) : Array(search.results.enumerated().reversed()), id: \.offset) { i, r in
                     ResultRow(result: r, on: i == search.selected)
                         .contentShape(.rect)
                         .onTapGesture { search.choose(i) }
                         .onContinuousHover { if case .active = $0, search.selected != i, NSEvent.mouseLocation != Hovering.last { Hovering.last = NSEvent.mouseLocation; search.selected = i } }
-                        .transition(.identity)
                 }
             }
-            .background(alignment: .bottom) {
+            .background(alignment: top ? .top : .bottom) {
                 if !search.results.isEmpty {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.white.opacity(0.11)).frame(height: Search.rowHeight).offset(y: -CGFloat(search.selected) * Search.rowHeight)
+                    RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.white.opacity(0.11)).frame(height: Search.rowHeight).offset(y: (top ? 1 : -1) * CGFloat(search.selected) * Search.rowHeight)
                 }
             }
             .padding(.horizontal, 10)
-            HStack(spacing: 11) {
-                Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .semibold)).foregroundStyle(theme.accent)
-                Field(text: $search.query, placeholder: "Apps, files, sums, or “timer 10 min”", size: 19, weight: .medium, isSearch: true, command: key).frame(height: 28)
-                Key("esc")
-            }
-            .padding(.horizontal, 20).frame(height: 58)
+            if !top { field } else if !search.results.isEmpty { hints }
         }
-        .frame(width: Island.panelWidth, height: search.height, alignment: .bottom)
+        .frame(width: Self.width).frame(maxHeight: .infinity, alignment: top ? .top : .bottom)
+        .transaction { $0.animation = nil }
+    }
+    private var hints: some View {
+        HStack(spacing: 6) {
+            Key("↑↓"); Text("move")
+            Key("⌘↩").padding(.leading, 6); Text("show in Finder")
+            Spacer()
+            Text(search.indexing ? "Reading file names…" : String(format: "%.1f ms", search.took) + (search.fileCount > 0 ? " for \(search.fileCount.formatted()) files" : "")).monospacedDigit()
+        }
+        .font(.system(size: 11.5, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.42)).padding(.horizontal, 20).frame(height: 40)
+    }
+    private var field: some View {
+        HStack(spacing: 11) {
+            Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .semibold)).foregroundStyle(theme.accent)
+            Field(text: $search.query, placeholder: "Apps, files, sums, or “timer 10 min”", size: 19, weight: .medium, isSearch: true, command: key).frame(height: 28)
+            Key("esc")
+        }
+        .padding(.horizontal, 20).frame(height: 58)
     }
 
     /// Rows moving under a still pointer should not steal the selection.
@@ -48,8 +53,10 @@ struct SearchView: View {
 
     private func key(_ s: Selector) -> Bool {
         switch s {
-        case #selector(NSResponder.moveUp(_:)), #selector(NSResponder.insertTab(_:)): search.move(1)
-        case #selector(NSResponder.moveDown(_:)), #selector(NSResponder.insertBacktab(_:)): search.move(-1)
+        case #selector(NSResponder.insertTab(_:)): search.move(1)
+        case #selector(NSResponder.moveUp(_:)): search.move(Prefs.shared.atTop ? -1 : 1)
+        case #selector(NSResponder.moveDown(_:)): search.move(Prefs.shared.atTop ? 1 : -1)
+        case #selector(NSResponder.insertBacktab(_:)): search.move(-1)
         case #selector(NSResponder.insertNewline(_:)): search.choose(reveal: NSEvent.modifierFlags.contains(.command))
         case #selector(NSResponder.cancelOperation(_:)): island.close()
         default:
@@ -95,7 +102,6 @@ struct SwitcherView: View {
     let switcher = Switcher.shared, theme = Theme.shared
     @Namespace private var ns
     var body: some View {
-        let _ = Island.shared.turn
         VStack(spacing: 0) {
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(Switcher.card.width), spacing: 8), count: switcher.columns), spacing: 8) {
                 ForEach(Array(switcher.shown.enumerated()), id: \.offset) { i, w in

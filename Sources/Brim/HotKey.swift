@@ -43,6 +43,7 @@ enum HotKey {
                 switch pressed {
                 case 1: Island.shared.toggleSearch()
                 case 2: Switcher.shared.step(1)
+                case 4: Panel.shared.startKeys()
                 default: Switcher.shared.step(-1)
                 }
             }
@@ -50,6 +51,7 @@ enum HotKey {
         }, 1, &kind, nil, nil)
         register(kVK_Tab, optionKey, 2)
         register(kVK_Tab, optionKey | shiftKey, 3)
+        register(kVK_ANSI_D, optionKey | controlKey, 4)
         setSearch()
     }
 
