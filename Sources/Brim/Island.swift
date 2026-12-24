@@ -67,7 +67,6 @@ enum Tab: String, CaseIterable, Identifiable {
 
 /// Something worth a glance: the pill shows it for a moment.
 enum Notice: Equatable {
-    case song
     case power(charging: Bool, level: Int)
     case output(String)
     case finished(label: String, focus: Bool)
@@ -122,10 +121,9 @@ enum Face: Hashable { case tab(Tab), notice, search, switcher, drop, welcome }
 
     // MARK: Size
 
-    /// The pill at rest: a song, a timer, or the time.
-    enum Resting { case clock, song, timer }
-    var resting: Resting { Countdown.shared.run != nil ? .timer : Media.shared.track != nil && Media.shared.isPlaying ? .song : .clock }
-    var lyric: String? { Prefs.shared.lyrics && Media.shared.isPlaying ? Media.shared.line : nil }
+    /// The pill at rest: a timer, or the time.
+    enum Resting { case clock, timer }
+    var resting: Resting { Countdown.shared.run != nil ? .timer : .clock }
 
     func measured(_ w: Widget, _ width: CGFloat) {
         let x = width.rounded(.up)
@@ -376,7 +374,6 @@ enum Face: Hashable { case tab(Tab), notice, search, switcher, drop, welcome }
     }
 
     func connect() {
-        Media.shared.onNewSong = { Island.shared.announce(.song) }
         System.shared.onPower = { Island.shared.announce(.power(charging: $0, level: $1)) }
         System.shared.onOutput = { Island.shared.announce(.output($0)) }
         Countdown.shared.onEnd = { Island.shared.announce(.finished(label: $0.label, focus: $0.isFocus)) }

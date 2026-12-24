@@ -283,7 +283,6 @@ struct SettingsView: View {
                                 }
                             }
                             .onChange(of: prefs.city) { city = prefs.city }
-                            row("Lyrics in the pill", "Looks songs up on lrclib.net") { Toggle("", isOn: $prefs.lyrics) }.onChange(of: prefs.lyrics) { Media.shared.fetchLyrics() }
                             row("Search my own folders", "Desktop, Documents, Downloads, media") { Toggle("", isOn: $prefs.personalFolders) }.onChange(of: prefs.personalFolders) { search.reindex() }
                         }
                         Text(search.indexing ? "Reading file names…" : "\(search.fileCount.formatted()) file names in memory. None leave this Mac.").font(.fig(12, .medium)).foregroundStyle(.white.opacity(0.42)).padding(.leading, 4)
@@ -361,7 +360,7 @@ struct WelcomeView: View {
                 Text("Your Dock, in islands. Quit and the old one comes back.").font(.fig(13.5, .medium)).foregroundStyle(.white.opacity(0.55))
             }
             VStack(spacing: 4) {
-                hint("cursorarrow.rays", "Point at the pill", "Your day, music, a timer and your files")
+                hint("cursorarrow.rays", "Point at the pill", "Your day, a timer and your files")
                 hint("hand.draw.fill", "Drag anything along the bar", "Islands and apps go where you put them")
                 hint("magnifyingglass", "Press \(Prefs.shared.searchKey.label)", "Apps, files, sums, or “timer 10 min”")
                 hint("rectangle.on.rectangle", "Hold ⌥ and press Tab", "Every window, by name")

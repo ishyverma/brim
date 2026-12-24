@@ -1,16 +1,12 @@
 import SwiftUI
 import BrimCore
 
-/// The day in one card: what is playing, what is running, what is waiting, and what comes next.
+/// The day in one card: the weather, what is running, what is waiting, and what comes next.
 struct TodayView: View {
-    let media = Media.shared
     var body: some View {
         VStack(spacing: 10) {
             TodayHeader().padding(.bottom, 2)
-            ZStack {
-                if media.track != nil { PlayerRow().transition(.materialise) } else { WeatherStrip().transition(.materialise) }
-            }
-            .frame(height: 76)
+            WeatherStrip().frame(height: 76)
             HStack(spacing: 10) { TimerCell(); FocusCell() }.frame(height: 64)
             StashCell().frame(height: 64)
             HStack(spacing: 10) { TasksCell(); GitHubCell() }.frame(height: 64)
@@ -45,53 +41,6 @@ private struct TodayHeader: View {
         return name.isEmpty ? hello : "\(hello), \(name.prefix(1).uppercased() + name.dropFirst())"
     }
 
-}
-
-/// The song, with its cover and its controls.
-struct PlayerRow: View {
-    let media = Media.shared, theme = Theme.shared
-    @Environment(\.live) private var live
-    @Local private var scrub: Double?
-    var body: some View {
-        let tint = media.tint ?? theme.accent
-        HStack(spacing: 13) {
-            Artwork(size: 64, radius: 14)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(media.track?.title ?? "").font(.fig(14.5, .semibold))
-                Text(media.track?.artist ?? "").font(.fig(12.5, .medium)).foregroundStyle(.white.opacity(0.55))
-                TimelineView(.periodic(from: .now, by: live && media.isPlaying && scrub == nil ? 1 : 3600)) { t in
-                    let total = media.track?.duration ?? 0, at = scrub.map { $0 * total } ?? media.position(at: t.date)
-                    HStack(spacing: 7) {
-                        Text(Countdown.clock(at.rounded(.down)))
-                        GeometryReader { g in
-                            ZStack(alignment: .leading) {
-                                Capsule().fill(.white.opacity(0.16))
-                                Capsule().fill(tint).frame(width: total > 0 ? max(5, g.size.width * min(1, at / total)) : 0)
-                            }
-                            .frame(height: scrub == nil ? 5 : 9).frame(maxHeight: .infinity).animation(Motion.select, value: scrub == nil)
-                            .contentShape(.rect)
-                            .gesture(DragGesture(minimumDistance: 0).onChanged { scrub = min(1, max(0, $0.location.x / g.size.width)) }
-                                .onEnded { _ in if let s = scrub, total > 0 { media.seek(to: s * total) }; scrub = nil })
-                        }
-                        Text(Countdown.clock(total))
-                    }
-                    .font(.fig(11, .medium)).monospacedDigit().foregroundStyle(.white.opacity(0.5))
-                }
-                .frame(height: 18)
-            }
-            .lineLimit(1)
-            HStack(spacing: 2) {
-                control("backward.fill", 14, "Previous", media.previous)
-                control(media.isPlaying ? "pause.fill" : "play.fill", 20, media.isPlaying ? "Pause" : "Play", media.toggle)
-                control("forward.fill", 14, "Next", media.next)
-            }
-        }
-        .padding(.horizontal, 4)
-    }
-    private func control(_ s: String, _ size: CGFloat, _ name: String, _ run: @escaping () -> Void) -> some View {
-        Button(action: run) { Image(systemName: s).contentTransition(.symbolEffect(.replace)).font(.system(size: size, weight: .semibold)).frame(width: 32, height: 36) }
-            .buttonStyle(Press(scale: 0.84)).accessibilityLabel(name)
-    }
 }
 
 /// The weather where you are, and the next hours of it.

@@ -24,7 +24,6 @@ typealias Local = SwiftUI.State
 
     var welcomed: Bool { didSet { save(welcomed, forKey: "welcomedToBar") } }
     var opensOnHover: Bool { didSet { save(opensOnHover, forKey: "opensOnHover") } }
-    var lyrics: Bool { didSet { save(lyrics, forKey: "lyrics") } }
     var personalFolders: Bool { didSet { save(personalFolders, forKey: "personalFolders") } }
     var city: String { didSet { save(city, forKey: "city") } }
     var searchKey: HotKey.Choice { didSet { save(searchKey.rawValue, forKey: "searchKey") } }
@@ -45,7 +44,6 @@ typealias Local = SwiftUI.State
         d.register(defaults: ["opensOnHover": true, "replacesDock": true, "magnifies": true, "badges": true])
         welcomed = d.bool(forKey: "welcomedToBar")
         opensOnHover = d.bool(forKey: "opensOnHover")
-        lyrics = d.bool(forKey: "lyrics")
         personalFolders = d.bool(forKey: "personalFolders")
         city = d.string(forKey: "city") ?? ""
         searchKey = HotKey.Choice(rawValue: d.string(forKey: "searchKey") ?? "") ?? .shiftCommandSpace

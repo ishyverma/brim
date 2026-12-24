@@ -29,7 +29,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         Agenda.shared.start()
         Weather.shared.refresh()
-        Media.shared.start()
         Switcher.shared.start()
         Search.shared.start()
         Island.shared.connect()
@@ -153,7 +152,6 @@ enum Demo {
         AIUsage.shared.demo(); ScreenTime.shared.demo(); Ports.shared.demo(); Swatches.shared.demo()
         if !arguments.contains("--no-github") { GitHub.shared.demo() }
         let island = Island.shared
-        if arguments.contains("--music") || surface == "music" { Media.shared.demo() }
         if arguments.contains("--timer") || surface == "timer" { Countdown.shared.start(seconds: 754, label: "Tea") }
         let query = value("--query") ?? "18% of 240"
         Task {
@@ -167,7 +165,6 @@ enum Demo {
             case "drop": island.show(.drop)
             case "bar": if let x = value("--pointer").flatMap(Double.init) { Bar.shared.apps.pointer(x) }
             case "welcome": island.show(.welcome)
-            case "song": Media.shared.demo(); island.announce(.song)
             case "power": island.announce(.power(charging: true, level: 66))
             case "allowed": print("accessibility", AXIsProcessTrusted(), "screen recording", CGPreflightScreenCaptureAccess()); fflush(stdout); NSApp.terminate(nil)
             case "usage":

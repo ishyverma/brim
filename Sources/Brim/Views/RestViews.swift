@@ -224,7 +224,7 @@ struct Clock: View {
 }
 
 private struct PillRest: View {
-    let island = Island.shared, media = Media.shared, countdown = Countdown.shared, theme = Theme.shared
+    let island = Island.shared, countdown = Countdown.shared, theme = Theme.shared
     var body: some View {
         ZStack {
             switch island.resting {
@@ -233,20 +233,8 @@ private struct PillRest: View {
                 HStack(spacing: 9) {
                     Image(systemName: countdown.run?.isFocus == true ? "moon.fill" : "timer").foregroundStyle(theme.accent).font(.system(size: 14, weight: .semibold))
                     CountdownText(size: 15, rolls: false)
-                    if media.isPlaying { Spectrum(color: media.tint ?? theme.accent, playing: true).frame(width: 16, height: 12) }
                 }
                 .transition(.materialise)
-            case .song:
-                HStack(spacing: 10) {
-                    Artwork(size: island.barHeight - 14, radius: 9)
-                    ZStack(alignment: .leading) {
-                        if let l = island.lyric { Glide1(strong: l, size: 13.5, limit: 230, moves: false).id(l).transition(.materialise) } else {
-                            Glide1(strong: media.track?.title ?? "", soft: media.track?.artist ?? "", size: 13.5, limit: 190)
-                        }
-                    }
-                    Spectrum(color: media.tint ?? theme.accent, playing: true).frame(width: 18, height: 14)
-                }
-                .padding(.leading, -8).transition(.materialise)
             }
         }
         .animation(Motion.settle, value: island.resting)
@@ -267,11 +255,10 @@ struct NoticeHost: View {
 
 struct NoticeView: View {
     let notice: Notice
-    let media = Media.shared, theme = Theme.shared
+    let theme = Theme.shared
 
     static func text(_ n: Notice) -> [String] {
         switch n {
-        case .song: [Media.shared.track?.title ?? "", Media.shared.track?.artist ?? ""]
         case .power(let charging, let level): [charging ? "Charging" : level <= 10 ? "Battery low" : "On battery", "\(level)%"]
         case .output(let name): [name, "Sound"]
         case .finished(let label, let focus): [focus ? "Focus done" : label == "Timer" ? "Time’s up" : "\(label) is ready", focus ? "Take a break" : ""]
@@ -294,7 +281,6 @@ struct NoticeView: View {
 
     @ViewBuilder private var icon: some View {
         switch notice {
-        case .song: Artwork(size: 28, radius: 8)
         case .power(let charging, let level): Pop(symbol: charging ? "bolt.fill" : "battery.25percent", color: charging ? .green : level <= 10 ? .red : .white.opacity(0.8))
         case .output(let n): Pop(symbol: n.localizedCaseInsensitiveContains("airpods") ? "airpods.pro" : n.localizedCaseInsensitiveContains("speaker") ? "hifispeaker.fill" : "headphones", color: theme.accent)
         case .finished(_, let focus): Pop(symbol: focus ? "moon.stars.fill" : "bell.fill", color: theme.accent, repeats: true)
@@ -304,7 +290,6 @@ struct NoticeView: View {
     }
     @ViewBuilder private var trailing: some View {
         switch notice {
-        case .song: Spectrum(color: media.tint ?? theme.accent, playing: media.isPlaying).frame(width: 18, height: 14)
         case .power(_, let level): Ring(value: Double(level) / 100, color: level <= 10 ? .red : .green).frame(width: 16, height: 16)
         default: EmptyView()
         }
