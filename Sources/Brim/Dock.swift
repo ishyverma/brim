@@ -21,10 +21,10 @@ import SwiftUI
     @ObservationIgnored private var kept: [String] = []
 
     func start() {
-        kept = Disk.load([String].self, "apps") ?? Self.fromDock()
+        kept = Demo.isOn ? Self.samples : Disk.load([String].self, "apps") ?? Self.fromDock()
         read()
         guard !Demo.isOn else {
-            active = items.dropFirst().first { $0.pid != nil }?.pid ?? items.first?.pid
+            active = nil
             if items.count > 3 { badges[items[3].path] = "4" }
             return
         }
@@ -43,6 +43,9 @@ import SwiftUI
         RunLoop.main.add(t, forMode: .common)
     }
 
+    /// Pictures show these, and not what happens to be on this Mac.
+    private static let samples = ["/System/Library/CoreServices/Finder.app"] + ["Calendar", "Mail", "Messages", "Notes", "Maps", "Photos", "System Settings"].map { "/System/Applications/\($0).app" }
+
     /// The first time, the bar has what the Dock has.
     private static func fromDock() -> [String] {
         let tiles = UserDefaults(suiteName: "com.apple.dock")?.array(forKey: "persistent-apps") as? [[String: Any]] ?? []
@@ -60,7 +63,7 @@ import SwiftUI
         let guests = Demo.isOn ? [] : running.filter { !kept.contains($0.bundleURL!.path) }.sorted { ($0.launchDate ?? .distantPast) < ($1.launchDate ?? .distantPast) }.map { $0.bundleURL!.path }
         var seen = Set<String>()
         let next = (mine + guests).filter { seen.insert($0).inserted }.map {
-            Item(path: $0, name: FileManager.default.displayName(atPath: $0).replacing(/\.app$/, with: ""), kept: kept.contains($0), pid: pids[$0])
+            Item(path: $0, name: FileManager.default.displayName(atPath: $0).replacing(/\.app$/, with: ""), kept: kept.contains($0), pid: Demo.isOn ? ($0.count % 2 == 0 ? 1 : nil) : pids[$0])
         }
         active = NSWorkspace.shared.frontmostApplication?.processIdentifier
         let changed = next != items

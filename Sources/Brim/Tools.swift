@@ -49,7 +49,7 @@ import SwiftUI
     static func words(_ s: Double) -> String { let m = Int(s / 60); if m >= 2880 { return "\(m / 1440) days" }; return m < 60 ? "\(m)m" : "\(m / 60)h \(m % 60)m" }
 
     func demo() {
-        let apps = [("/Applications/Brave Browser.app", 5340.0), ("/System/Applications/Notes.app", 4740), ("/System/Library/CoreServices/Finder.app", 3660), ("/System/Applications/Calendar.app", 840), ("/System/Applications/Music.app", 480)]
+        let apps = [("/System/Applications/Mail.app", 5340.0), ("/System/Applications/Notes.app", 4740), ("/System/Library/CoreServices/Finder.app", 3660), ("/System/Applications/Calendar.app", 840), ("/System/Applications/Music.app", 480)]
         for n in 0..<7 { days[Self.key(Calendar.current.date(byAdding: .day, value: n - 6, to: .now)!)] = Dictionary(uniqueKeysWithValues: apps.map { ($0.0, $0.1 * (n == 6 ? 1 : 0.8 + 0.13 * Double(n % 4))) }) }
     }
 }
