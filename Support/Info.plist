@@ -11,6 +11,9 @@
 <key>CFBundleVersion</key><string>1</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>LSUIElement</key><true/>
+<key>ATSApplicationFontsPath</key><string>.</string>
+<key>NSLocationWhenInUseUsageDescription</key><string>To show the weather where you are.</string>
+<key>NSLocationUsageDescription</key><string>To show the weather where you are.</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSCalendarsFullAccessUsageDescription</key><string>Brim shows your week and adds the events you type. They stay on this Mac.</string>
 <key>NSDesktopFolderUsageDescription</key><string>So search can find files on your desktop.</string>

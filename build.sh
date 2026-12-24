@@ -18,9 +18,13 @@ wait $media; wait $icon
 rm -rf $app; mkdir -p $app/Contents/MacOS $res
 cp "$(swift build -c release --show-bin-path)/Brim" $app/Contents/MacOS/Brim
 cp Support/Info.plist $app/Contents/Info.plist
+cp Support/Figtree.ttf Support/Figtree-OFL.txt $res/
 cp Support/media.pl .build/support/brimmedia.dylib .build/support/Brim.icns $res/
 codesign --force --sign "${BRIM_IDENTITY:--}" $res/brimmedia.dylib
-codesign --force --sign "${BRIM_IDENTITY:--}" $app
+# Without a developer certificate each build looks like a new app to macOS, and its permissions are lost. Naming the app
+# in the requirement keeps them. Set BRIM_IDENTITY to sign properly instead.
+if [[ -n $BRIM_IDENTITY ]]; then codesign --force --sign "$BRIM_IDENTITY" $app
+else codesign --force --sign - -r='designated => identifier "app.brim.Brim"' $app; fi
 echo "Built $PWD/$app"
 if [[ $1 == install ]]; then
   pkill -x Brim || true
