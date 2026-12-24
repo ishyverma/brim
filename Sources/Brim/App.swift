@@ -34,6 +34,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Island.shared.connect()
         System.shared.refresh()
         HotKey.install()
+        Clips.shared.start()
         MenuBarItem.shared.show()
         if Prefs.shared.replacesDock { Panel.shared.applyDock() } else { SystemDock.restore() }
         Room.shared.start()
@@ -80,11 +81,13 @@ enum Demo {
         for run in 1...runs {
             trail = []
             for _ in 0..<Int.random(in: 1...4) {
-                switch Int.random(in: 0..<9) {
+                switch Int.random(in: 0..<11) {
                 case 0, 1: trail.append("search"); if island.surface != .search { island.toggleSearch() }; search.query = words.randomElement()!
                 case 2, 3: let t = Tab.allCases.randomElement()!; trail.append(t.rawValue); island.open(t)
-                case 4: trail.append("switcher"); island.show(.switcher)
+                case 4: trail.append("switcher"); Switcher.shared.demo(); if Bool.random() { Switcher.shared.demoType(["m", "pa", "zzz", ""].randomElement()!) }; Switcher.shared.move(1)
+                case 10: trail.append("clips"); island.toggleClips()
                 case 5: trail.append("drop"); island.show(.drop)
+                case 8: trail.append("hover"); island.show(.rest); Bar.shared.apps.pointer(.random(in: 20...300)); try? await Task.sleep(for: .milliseconds(Int.random(in: 10...300))); Bar.shared.apps.pointer(nil)
                 case 6: trail.append("notice"); island.show(.rest); island.announce(.added("Copied 43.2"))
                 case 7: trail.append("carry"); island.show(.rest); let w = Widget.allCases.filter { island.homes[$0] != nil }.randomElement()!; island.carry(w, to: .random(in: 100...1400)); try? await Task.sleep(for: .milliseconds(30)); island.putDown()
                 default: trail.append("rest"); island.show(.rest)
@@ -110,7 +113,7 @@ enum Demo {
             Panel.shared.contentView?.layoutSubtreeIfNeeded()
             CATransaction.flush()
             let d = t.duration(to: .now)
-            print(name.padding(toLength: 18, withPad: " ", startingAt: 0), String(format: "%6.2f ms  (cpu %5.2f)", Double(d.components.attoseconds) / 1e15 + Double(d.components.seconds) * 1000, cpu() - c))
+            print("@\(CACurrentMediaTime())", name.padding(toLength: 18, withPad: " ", startingAt: 0), String(format: "%6.2f ms  (cpu %5.2f)", Double(d.components.attoseconds) / 1e15 + Double(d.components.seconds) * 1000, cpu() - c))
         }
         func rest(_ s: Double) async { try? await Task.sleep(for: .seconds(s)) }
         Switcher.shared.demo()
@@ -149,7 +152,7 @@ enum Demo {
 
     static func run() {
         Weather.shared.demo(); Agenda.shared.demo(); Todos.shared.demo(); Shelf.shared.demo()
-        AIUsage.shared.demo(); ScreenTime.shared.demo(); Ports.shared.demo(); Swatches.shared.demo()
+        AIUsage.shared.demo(); ScreenTime.shared.demo(); Ports.shared.demo(); Swatches.shared.demo(); Clips.shared.demo()
         if !arguments.contains("--no-github") { GitHub.shared.demo() }
         let island = Island.shared
         if arguments.contains("--timer") || surface == "timer" { Countdown.shared.start(seconds: 754, label: "Tea") }
@@ -161,7 +164,19 @@ enum Demo {
             case "search":
                 island.toggleSearch()
                 for n in 1...query.count { try? await Task.sleep(for: .milliseconds(120)); Search.shared.query = String(query.prefix(n)) }
-            case "switcher": Switcher.shared.demo(); island.show(.switcher)
+                if arguments.contains("--measure"), let f = Field.Input.search, let e = f.currentEditor() {
+                    print("field", f.frame, "in", f.superview?.frame as Any, "font", f.font as Any, f.font!.ascender, f.font!.descender, f.font!.leading, "cell", type(of: f.cell!), f.cell!.drawingRect(forBounds: f.bounds), "editor", e.frame, e.superview?.frame as Any, "inset", (e as! NSTextView).textContainerInset, (e as! NSTextView).textContainerOrigin); fflush(stdout); NSApp.terminate(nil)
+                }
+            case "switcher":
+                if arguments.contains("--real") { return Switcher.shared.demoReal() }
+                Switcher.shared.demo()
+                if arguments.contains("--steps") {
+                    // Along the cards, then narrowed by typing.
+                    for _ in 0..<2 { try? await Task.sleep(for: .seconds(0.45 * slow)); Switcher.shared.move(1) }
+                    try? await Task.sleep(for: .seconds(0.45 * slow)); Switcher.shared.demoType("pa")
+                }
+            case "clips": island.toggleClips()
+            case "soon": island.announce(.soon("Design review", minutes: 1, join: URL(string: "https://meet.google.com/abc-defg-hij")))
             case "drop": island.show(.drop)
             case "bar": if let x = value("--pointer").flatMap(Double.init) { Bar.shared.apps.pointer(x) }
             case "welcome": island.show(.welcome)
@@ -174,6 +189,27 @@ enum Demo {
                 _ = await r.read(); print("second read", t.duration(to: .now))
                 print("claude 5h", c.short.used as Any, "resets", c.short.resets as Any, "tokens", c.short.tokens, "\nweek tokens", c.week.tokens, "days", c.days.map { Int($0) }, c.model)
                 print("codex", x.short, x.week, x.seen as Any); fflush(stdout); NSApp.terminate(nil)
+            case "film":
+                // Two short scenes, for footage: cards going from island to island, and a pointer along the apps.
+                func wait(_ t: Double) async { try? await Task.sleep(for: .seconds(t * slow)) }
+                let w = island.frames[.apps]!.width
+                await wait(1.2); print("scene \(CACurrentMediaTime())"); fflush(stdout)
+                if arguments.contains("apps") {
+                    for i in 0..<430 { Bar.shared.apps.pointer(w * (0.5 - 0.42 * cos(Double(i) / 430 * 2 * .pi))); try? await Task.sleep(for: .milliseconds(12)) }
+                    Bar.shared.apps.pointer(nil); await wait(0.9)
+                } else {
+                    for t in [Tab.ai, .controls, .colours, .screen] { island.open(t); await wait(1.45) }
+                    island.close(); await wait(1)
+                }
+                print("end \(CACurrentMediaTime())"); NSApp.terminate(nil)
+            case "card":
+                // Where a card is, to cut it out of a picture.
+                if let t = Tab(rawValue: value("--tab") ?? "") { island.open(t); if let f = island.card?.frame { print("card \(Int(f.minX)) \(Int(island.canvas.height - f.maxY)) \(Int(f.width)) \(Int(f.height))"); fflush(stdout) } }
+            case "hover":
+                // Onto an icon, along to the next, and away: what the label leaves behind.
+                let w = island.frames[.apps]!.width
+                for i in 0...10 { Bar.shared.apps.pointer(w * (0.42 + 0.012 * Double(i))); try? await Task.sleep(for: .milliseconds(16)) }
+                try? await Task.sleep(for: .seconds(0.5 * slow)); print("away"); fflush(stdout); Bar.shared.apps.pointer(nil)
             case "tour": await tour()
             case "check": await check()
             case "front":

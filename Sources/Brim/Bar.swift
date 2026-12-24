@@ -74,7 +74,7 @@ final class Bar: NSView {
             if !isle.here, let from = nearest(to: f, in: old) { isle.bud(from: from) }
             isle.place(f, home: home, face: isPill ? content : nil, glide: held ? nil : glide)
         }
-        if let c = island.card { card.show(face(.tab(c.tab)), at: c.frame, from: island.frames[c.root]!, glide) } else { card.hide(into: card.from.flatMap { island.frames[$0] }, glide) }
+        if let c = island.card { card.show(face(c.face), at: c.frame, from: island.frames[c.root]!, glide, quick: c.face == .search || c.face == .switcher) } else { card.hide(into: card.from.flatMap { island.frames[$0] }, glide) }
         card.from = island.card?.root ?? card.from
         card.layer?.zPosition = 5; tip.layer?.zPosition = 6
         if island.isOpen || island.carried != nil { light(nil); apps.pointer(nil) }
@@ -103,9 +103,9 @@ final class Bar: NSView {
         if !on { fading = Task { try? await Task.sleep(for: .milliseconds(600)); if !Task.isCancelled { strip.layer?.mask = nil } } }
     }
 
-    /// With only the pill to be seen, for when it visits a full-screen space.
+    /// With only the card to be seen, for when it visits a full-screen space.
     func alone(_ on: Bool) {
-        for (w, i) in isles where w != .pill { i.isHidden = on; i.blob.opacity = on ? 0 : 1 }
+        for i in isles.values { i.isHidden = on; i.blob.opacity = on ? 0 : 1 }
     }
 
     private func followLayout() {
@@ -123,7 +123,9 @@ final class Bar: NSView {
                 let v = face(f)
                 if v.superview == nil { card.park(v) }
                 v.layoutSubtreeIfNeeded()
+                if f == .search { Panel.shared.warmText(); Search.shared.warm(); v.layoutSubtreeIfNeeded(); try? await Task.sleep(for: .milliseconds(40)); Search.shared.warm(done: true) }
             }
+            Switcher.shared.checkPermissions()
         }
     }
     private func face(_ f: Face) -> FaceView {
@@ -212,7 +214,7 @@ final class Bar: NSView {
 
     /// Whether everything has come to rest where it should be, and shows what it should.
     func mistakes() -> [String] {
-        isles.values.compactMap { $0.mistake(Island.shared.frames[$0.widget], face: $0.widget == .pill ? Island.shared.openFace : nil) } + [card.mistake(Island.shared.card.map { ($0.tab, $0.frame) })].compactMap { $0 }
+        isles.values.compactMap { $0.mistake(Island.shared.frames[$0.widget], face: $0.widget == .pill ? Island.shared.openFace : nil) } + [card.mistake(Island.shared.card.map { ($0.face, $0.frame) }), tip.mistake].compactMap { $0 }
     }
 }
 
@@ -431,7 +433,7 @@ final class CardView: BodyView {
     func paint() { depths.paint() }
     func park(_ v: FaceView) { v.show(false); clip.addSubview(v) }
 
-    func show(_ next: FaceView, at f: CGRect, from isle: CGRect, _ glide: Glide?) {
+    func show(_ next: FaceView, at f: CGRect, from isle: CGRect, _ glide: Glide?, quick: Bool) {
         going?.cancel(); going = nil
         if !isUp {
             isUp = true
@@ -442,11 +444,11 @@ final class CardView: BodyView {
         move(to: f, showing: f, radius: 24, shadow: 1, centred: false, glide)
         depths.set(true, in: f)
         if next !== face {
-            face?.leave(quick: false)
+            face?.leave(quick: quick)
             face = next
             if next.superview !== clip { clip.addSubview(next) }
             next.settle(in: f)
-            next.arrive(quick: false)
+            next.arrive(quick: quick)
         } else { next.settle(in: f) }
     }
     func hide(into isle: CGRect?, _ glide: Glide?) {
@@ -458,10 +460,10 @@ final class CardView: BodyView {
         move(to: f, showing: f, radius: f.height / 2, shadow: 0, centred: false, glide)
         going = Task { try? await Task.sleep(for: .milliseconds(520)); if !Task.isCancelled { blob.isHidden = true } }
     }
-    func mistake(_ want: (tab: Tab, frame: CGRect)?) -> String? {
+    func mistake(_ want: (face: Face, frame: CGRect)?) -> String? {
         guard let want else { return isUp || !blob.isHidden ? "the card should have gone" : nil }
         if let d = drift(from: want.frame, showing: want.frame.origin) { return "card \(d)" }
-        if face?.face != .tab(want.tab) { return "the card shows \(String(describing: face?.face)), should show \(want.tab)" }
+        if face?.face != want.face { return "the card shows \(String(describing: face?.face)), should show \(want.face)" }
         if let l = face?.layer?.presentation(), l.opacity < 0.98 { return "the card's panel is at \(l.opacity)" }
         return nil
     }
@@ -520,10 +522,10 @@ private final class Quiet: NSHostingView<AnyView> {
 
 final class FaceView: NSView {
     let face: Face
-    private let showing = Showing(), host: Quiet
+    private let showing = Showing(), host: NSView
     init(_ f: Face) {
         face = f
-        let content: AnyView = switch f {
+        let content: AnyView? = switch f {
         case .tab(.today): AnyView(TodayView())
         case .tab(.tasks): AnyView(TasksView())
         case .tab(.shelf): AnyView(ShelfView())
@@ -538,12 +540,15 @@ final class FaceView: NSView {
         case .tab(.colours): AnyView(ColoursView())
         case .notice: AnyView(NoticeHost())
         case .search: AnyView(SearchView())
-        case .switcher: AnyView(SwitcherView())
+        case .switcher: nil
         case .drop: AnyView(DropView())
         case .welcome: AnyView(WelcomeView())
         }
-        host = Quiet(rootView: AnyView(Shown(showing: showing, content: content)))
-        host.sizingOptions = []; host.safeAreaRegions = []
+        if let content {
+            let h = Quiet(rootView: AnyView(Shown(showing: showing, content: content)))
+            h.sizingOptions = []; h.safeAreaRegions = []
+            host = h
+        } else { host = Switcher.shared.board }
         super.init(frame: .zero)
         wantsLayer = true
         addSubview(host)
@@ -636,7 +641,7 @@ enum Menu {
         sizes.submenu = s; m.addItem(sizes)
         m.addItem(item(prefs.atTop ? "Move to the Bottom" : "Move to the Top", prefs.atTop ? "arrow.down.to.line" : "arrow.up.to.line") { prefs.atTop.toggle(); Panel.shared.place() })
         m.addItem(.separator())
-        m.addItem(item("Settings…", "gearshape") { Island.shared.open(.settings, pin: true) })
+        m.addItem(item("Settings…", "gearshape") { Island.shared.open(.settings) })
         m.addItem(item(prefs.replacesDock ? "Bring Back the Dock" : "Put the Dock Away", "dock.rectangle") { prefs.replacesDock.toggle(); Panel.shared.applyDock() })
         m.addItem(.separator())
         m.addItem(item("Quit Brim", "power") { NSApp.terminate(nil) })

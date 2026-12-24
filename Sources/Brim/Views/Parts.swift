@@ -78,7 +78,7 @@ struct PageHeader<Trailing: View>: View {
     @ViewBuilder var trailing: () -> Trailing
     var body: some View {
         HStack(spacing: 8) {
-            Button { Island.shared.open(.today, pin: true) } label: { Image(systemName: "chevron.left").font(.system(size: 13, weight: .bold)).frame(width: 30, height: 30).background(.white.opacity(0.08), in: .circle) }
+            Button { Island.shared.open(.today) } label: { Image(systemName: "chevron.left").font(.system(size: 13, weight: .bold)).frame(width: 30, height: 30).background(.white.opacity(0.08), in: .circle) }
                 .buttonStyle(Press(scale: 0.9)).accessibilityLabel("Back to today")
             Text(title).font(.fig(18, .semibold))
             Spacer()
@@ -127,7 +127,7 @@ struct Press: ButtonStyle {
 /// The system switch turns grey in a window without the keyboard, which is most of the time here.
 struct Switch: ToggleStyle {
     func makeBody(configuration c: Configuration) -> some View {
-        Button { withAnimation(Motion.bounce) { c.isOn.toggle() } } label: {
+        Button { NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now); withAnimation(Motion.bounce) { c.isOn.toggle() } } label: {
             Capsule().fill(c.isOn ? AnyShapeStyle(Theme.shared.accent) : AnyShapeStyle(.white.opacity(0.16))).frame(width: 36, height: 21)
                 .overlay(alignment: c.isOn ? .trailing : .leading) { Circle().fill(.white).shadow(color: .black.opacity(0.25), radius: 1.5, y: 1).padding(2.5) }
         }
@@ -318,7 +318,7 @@ struct Field: NSViewRepresentable {
         f.isBordered = false; f.drawsBackground = false; f.focusRingType = .none; f.lineBreakMode = .byTruncatingTail
         f.cell?.usesSingleLineMode = true; f.cell?.isScrollable = true
         f.font = .fig(size, weight); f.textColor = .white
-        f.placeholderAttributedString = NSAttributedString(string: placeholder, attributes: [.font: f.font!, .foregroundColor: NSColor.white.withAlphaComponent(0.38)])
+        f.placeholderAttributedString = Self.hint(placeholder, f.font!)
         if isSearch { Input.search = f }
         f.stringValue = text
         f.setContentHuggingPriority(.defaultLow, for: .horizontal)
@@ -326,8 +326,10 @@ struct Field: NSViewRepresentable {
     }
     func updateNSView(_ f: Input, context: Context) {
         context.coordinator.field = self
-        if f.stringValue != text { f.stringValue = text; f.currentEditor()?.selectedRange = NSRange(location: text.utf16.count, length: 0) }
+        if f.placeholderAttributedString?.string != placeholder { f.placeholderAttributedString = Self.hint(placeholder, f.font!) }
+        if f.stringValue != text { f.stringValue = text; f.needsDisplay = true; f.currentEditor()?.selectedRange = NSRange(location: text.utf16.count, length: 0) }
     }
+    private static func hint(_ s: String, _ font: NSFont) -> NSAttributedString { NSAttributedString(string: s, attributes: [.font: font, .foregroundColor: NSColor.white.withAlphaComponent(0.38)]) }
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     final class Input: NSTextField {
@@ -343,7 +345,7 @@ struct Field: NSViewRepresentable {
         init(_ f: Field) { field = f }
         func controlTextDidBeginEditing(_: Notification) { field.editing?(true) }
         func controlTextDidEndEditing(_: Notification) { field.editing?(false) }
-        func controlTextDidChange(_ n: Notification) { if let f = n.object as? NSTextField { field.text = f.stringValue } }
+        func controlTextDidChange(_ n: Notification) { if let f = n.object as? NSTextField { f.needsDisplay = true; field.text = f.stringValue } }
         func control(_: NSControl, textView _: NSTextView, doCommandBy s: Selector) -> Bool {
             if field.command?(s) == true { return true }
             if s == #selector(NSResponder.insertNewline(_:)), let submit = field.submit { submit(); return true }

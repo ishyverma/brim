@@ -1,9 +1,14 @@
 import AppKit
+import BrimCore
 import EventKit
 import Observation
 import SwiftUI
 
-struct DayEvent: Identifiable, Equatable { let id: String, title: String, start: Date, end: Date, allDay: Bool, color: Color }
+struct DayEvent: Identifiable, Equatable { let id: String, title: String, start: Date, end: Date, allDay: Bool, color: Color
+    /// The video call, if there is one.
+    var join: URL?
+    var isOn: Bool { !allDay && start.timeIntervalSinceNow < 900 && end > .now }
+}
 
 /// The week, from the Mac's own calendars.
 @Observable final class Agenda {
@@ -20,6 +25,9 @@ struct DayEvent: Identifiable, Equatable { let id: String, title: String, start:
     }
     func on(_ day: Date) -> [DayEvent] { events.filter { Calendar.current.isDate($0.start, inSameDayAs: day) } }
     var next: DayEvent? { events.first { !$0.allDay && $0.start > .now && Calendar.current.isDateInToday($0.start) } }
+
+    /// The call that is on, or about to be.
+    var call: DayEvent? { events.first { $0.join != nil && $0.isOn } }
 
     func start() {
         reload()
@@ -47,7 +55,7 @@ struct DayEvent: Identifiable, Equatable { let id: String, title: String, start:
         guard access == .fullAccess, let first = week.first, let end = Calendar.current.date(byAdding: .day, value: 8, to: first) else { return }
         events = store.events(matching: store.predicateForEvents(withStart: first, end: end, calendars: nil)).map {
             DayEvent(id: ($0.eventIdentifier ?? UUID().uuidString) + "\($0.startDate.timeIntervalSince1970)", title: $0.title ?? "Untitled", start: $0.startDate, end: $0.endDate,
-                     allDay: $0.isAllDay, color: Color(cgColor: $0.calendar?.cgColor ?? CGColor(gray: 0.7, alpha: 1)))
+                     allDay: $0.isAllDay, color: Color(cgColor: $0.calendar?.cgColor ?? CGColor(gray: 0.7, alpha: 1)), join: MeetingLink.find(in: [$0.url?.absoluteString, $0.location, $0.notes]))
         }.sorted { $0.start < $1.start }
     }
 
@@ -64,9 +72,11 @@ struct DayEvent: Identifiable, Equatable { let id: String, title: String, start:
     func demo() {
         let c = Calendar.current, day = c.startOfDay(for: .now)
         func at(_ d: Int, _ h: Double) -> Date { c.date(byAdding: .day, value: d, to: day)!.addingTimeInterval(h * 3600) }
-        events = [("Standup", 0, 9.5, Color.orange), ("Design review", 0, 14, .cyan), ("Dinner with Sam", 0, 19.5, .pink), ("Dentist", 1, 11, .green), ("Gym", 2, 7, .orange), ("Gym", -1, 7, .orange)].enumerated().map { i, e in
+        events = [("Standup", 0, 9.5, Color.orange), ("Dinner with Sam", 0, 19.5, .pink), ("Dentist", 1, 11, .green), ("Gym", 2, 7, .orange), ("Gym", -1, 7, .orange)].enumerated().map { i, e in
             DayEvent(id: "\(i)", title: e.0, start: at(e.1, e.2), end: at(e.1, e.2 + 1), allDay: false, color: e.3)
-        }.sorted { $0.start < $1.start }
+        }
+        events.append(DayEvent(id: "call", title: "Design review", start: .now.addingTimeInterval(240), end: .now.addingTimeInterval(3000), allDay: false, color: .cyan, join: URL(string: "https://meet.google.com/abc-defg-hij")))
+        events = events.sorted { $0.start < $1.start }
     }
 }
 

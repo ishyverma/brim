@@ -120,6 +120,26 @@ enum Private {
     }
     func lock() { _ = Private.lock?() }
     func screenshot() { NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Screenshot.app")) }
+    func sleep() {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/pmset"); p.arguments = ["sleepnow"]
+        try? p.run()
+    }
+    /// This Mac's own address on the network it is on.
+    static var address: String? {
+        var list: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&list) == 0 else { return nil }
+        defer { freeifaddrs(list) }
+        var found: [(String, String)] = []
+        for p in sequence(first: list, next: { $0?.pointee.ifa_next }) {
+            guard let i = p?.pointee, let a = i.ifa_addr, a.pointee.sa_family == UInt8(AF_INET) else { continue }
+            let name = String(cString: i.ifa_name)
+            var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+            guard name.hasPrefix("en"), getnameinfo(a, socklen_t(a.pointee.sa_len), &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST) == 0 else { continue }
+            found.append((name, String(decoding: host.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self)))
+        }
+        return found.min { $0.0 < $1.0 }?.1
+    }
     func sleepDisplay() {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/bin/pmset"); p.arguments = ["displaysleepnow"]

@@ -111,7 +111,7 @@ struct ControlsView: View {
             HStack {
                 TimelineView(.everyMinute) { Text($0.date, format: .dateTime.weekday(.wide).day().month(.wide)).font(.fig(18, .semibold)) }
                 Spacer()
-                Button { Island.shared.open(.settings, pin: true) } label: { Image(systemName: "gearshape.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white.opacity(0.7)).frame(width: 30, height: 30).background(.white.opacity(0.09), in: .circle) }
+                Button { Island.shared.open(.settings) } label: { Image(systemName: "gearshape.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white.opacity(0.7)).frame(width: 30, height: 30).background(.white.opacity(0.09), in: .circle) }
                     .buttonStyle(Press(scale: 0.9)).accessibilityLabel("Settings")
             }
             .padding(.leading, 4).frame(height: 30)
@@ -217,6 +217,7 @@ private struct VitalsGrid: View {
 
 struct SettingsView: View {
     @Bindable var prefs = Prefs.shared
+    @Environment(\.live) private var live
     let search = Search.shared, switcher = Switcher.shared, theme = Theme.shared
     @Local private var login = SMAppService.mainApp.status == .enabled
     @Local private var city = Prefs.shared.city
@@ -252,7 +253,6 @@ struct SettingsView: View {
                             row("Place") { Pick(all: [Side.bottom, .top], value: Binding(get: { prefs.atTop ? .top : .bottom }, set: { prefs.atTop = $0 == .top; Panel.shared.place() }), name: \.name) }
                             row("Icons grow under the pointer") { Toggle("", isOn: $prefs.magnifies) }
                             row("Unread counts on apps") { Toggle("", isOn: $prefs.badges) }
-                            row("The pill opens when I point at it") { Toggle("", isOn: $prefs.opensOnHover) }
                             row("Put the Dock away", "It comes back when you quit Brim") { Toggle("", isOn: $prefs.replacesDock) }.onChange(of: prefs.replacesDock) { Panel.shared.applyDock() }
                             row("Open at login") { Toggle("", isOn: $login) }
                                 .onChange(of: login) { _, on in
@@ -270,7 +270,9 @@ struct SettingsView: View {
                         rows {
                             row("Search", prefs.searchKey.takenByMac ? "macOS is using this one. Free it in Keyboard settings." : nil) { Cycle(value: $prefs.searchKey, all: HotKey.Choice.allCases, name: \.label) }.onChange(of: prefs.searchKey) { HotKey.setSearch() }
                             row("Switch windows") { Key("⌥Tab") }
-                            row("Walk along the apps", "Arrows to move, Return to open, or type a letter") { Key("⌃⌥D") }
+                            row("Move windows", Arrange.rival.map { "⌃⌥ and arrows. \($0) uses these too" } ?? "⌃⌥ and arrows, Return to fill, C to centre") { Toggle("", isOn: $prefs.windowKeys) }
+                            row("Remember what I copy", "⌃⌥V shows it. Memory only, no passwords") { Toggle("", isOn: $prefs.clips) }
+                            row("Walk along the apps", "Arrows to move, Return to open, or type a letter") { Key("⌃⌥B") }
                         }
                     }
                     section("What it knows") {
@@ -294,6 +296,8 @@ struct SettingsView: View {
             .clipShape(.rect(cornerRadius: 18, style: .continuous))
         }
         .padding(18)
+        // Permission is given in another window, so look while this one is up.
+        .task(id: live) { while live, !Task.isCancelled { switcher.checkPermissions(); try? await Task.sleep(for: .seconds(1.5)) } }
     }
     private enum Side: Identifiable { case bottom, top; var id: Self { self }; var name: String { self == .top ? "Top" : "Bottom" } }
 
@@ -360,13 +364,13 @@ struct WelcomeView: View {
                 Text("Your Dock, in islands. Quit and the old one comes back.").font(.fig(13.5, .medium)).foregroundStyle(.white.opacity(0.55))
             }
             VStack(spacing: 4) {
-                hint("cursorarrow.rays", "Point at the pill", "Your day, a timer and your files")
+                hint("cursorarrow.click", "Click the time", "Your day, a timer and your files")
                 hint("hand.draw.fill", "Drag anything along the bar", "Islands and apps go where you put them")
                 hint("magnifyingglass", "Press \(Prefs.shared.searchKey.label)", "Apps, files, sums, or “timer 10 min”")
                 hint("rectangle.on.rectangle", "Hold ⌥ and press Tab", "Every window, by name")
-                hint("cursorarrow.click.2", "Right-click the bar", "Add islands, change its size, or quit")
+                hint("contextualmenu.and.cursorarrow", "Right-click the bar", "Add islands, change its size, or quit")
             }
-            Button { Prefs.shared.welcomed = true; island.open(.today, pin: true) } label: {
+            Button { Prefs.shared.welcomed = true; island.open(.today) } label: {
                 Text("Take a look").font(.fig(14, .semibold)).foregroundStyle(.black.opacity(0.85)).padding(.horizontal, 22).frame(height: 38).background(theme.accent, in: .capsule)
             }
             .buttonStyle(Press())

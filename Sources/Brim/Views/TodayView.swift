@@ -217,7 +217,7 @@ private struct StashCell: View {
     let shelf = Shelf.shared
     @Local private var over = false
     var body: some View {
-        Button { Island.shared.open(.shelf, pin: true) } label: {
+        Button { Island.shared.open(.shelf) } label: {
             HStack(spacing: 0) {
                 Cell {
                     Label2(symbol: "square.stack.3d.up.fill", name: "Shelf", detail: shelf.files.count > 3 ? "\(shelf.files.count) items" : "")
@@ -234,7 +234,7 @@ private struct StashCell: View {
 private struct TasksCell: View {
     let todos = Todos.shared
     var body: some View {
-        Button { Island.shared.open(.tasks, pin: true) } label: {
+        Button { Island.shared.open(.tasks) } label: {
             Cell { Label2(symbol: "checkmark", name: "To do", detail: todos.open.isEmpty ? "" : "\(todos.open.count) left"); Line(text: todos.open.first?.text ?? "All done", dim: todos.open.isEmpty) }
         }.buttonStyle(Lit(radius: 18)).card()
     }
@@ -243,7 +243,7 @@ private struct TasksCell: View {
 private struct GitHubCell: View {
     let hub = GitHub.shared, theme = Theme.shared
     var body: some View {
-        Button { Island.shared.open(.github, pin: true) } label: {
+        Button { Island.shared.open(.github) } label: {
             Cell {
                 Label2(symbol: "square.grid.4x3.fill", name: "GitHub", detail: hub.streak > 1 ? "\(hub.streak) days" : "")
                 if hub.year == nil { Line(text: "Add your graph", dim: true) } else {
@@ -323,10 +323,10 @@ struct DayCard: View {
                     Text(e.allDay ? "All day" : e.start.formatted(date: .omitted, time: .shortened)).foregroundStyle(.white.opacity(0.55)).frame(width: 82, alignment: .leading).monospacedDigit()
                     Text(e.title)
                     Spacer(minLength: 6)
-                    Circle().fill(e.color).frame(width: 6)
+                    if let u = e.join, e.isOn { JoinButton(url: u) } else { Circle().fill(e.color).frame(width: 6) }
                 }
                 .font(.fig(13.5, .semibold)).lineLimit(1)
-                .padding(.horizontal, 13).frame(height: 35).card(12, fill: 0.06)
+                .padding(.leading, 13).padding(.trailing, e.join != nil && e.isOn ? 5 : 13).frame(height: 35).card(12, fill: 0.06)
                 .opacity(today && !e.allDay && e.end <= .now ? 0.5 : 1)
             }
             if sorted.count > room { Text("\(sorted.count - room) more").font(.fig(12.5, .medium)).foregroundStyle(.white.opacity(0.5)).padding(.leading, 13) }

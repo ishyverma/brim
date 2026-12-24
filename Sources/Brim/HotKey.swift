@@ -1,4 +1,5 @@
 import AppKit
+import BrimCore
 import Carbon.HIToolbox
 
 /// System-wide shortcuts through the one API that needs no permission.
@@ -43,16 +44,29 @@ enum HotKey {
                 switch pressed {
                 case 1: Island.shared.toggleSearch()
                 case 2: Switcher.shared.step(1)
+                case 3: Switcher.shared.step(-1)
                 case 4: Panel.shared.startKeys()
-                default: Switcher.shared.step(-1)
+                case 5: Island.shared.toggleClips()
+                default: HotKey.move(pressed)
                 }
             }
             return noErr
         }, 1, &kind, nil, nil)
         register(kVK_Tab, optionKey, 2)
         register(kVK_Tab, optionKey | shiftKey, 3)
-        register(kVK_ANSI_D, optionKey | controlKey, 4)
+        register(kVK_ANSI_B, optionKey | controlKey, 4)
+        register(kVK_ANSI_V, optionKey | controlKey, 5)
         setSearch()
+        setWindows()
+    }
+
+    private static let windows: [(id: UInt32, key: Int, place: Place)] = [(10, kVK_LeftArrow, .left), (11, kVK_RightArrow, .right), (12, kVK_UpArrow, .top), (13, kVK_DownArrow, .bottom), (14, kVK_Return, .fill), (15, kVK_ANSI_C, .centre)]
+    private static var held: [EventHotKeyRef] = []
+    private static func move(_ id: UInt32) { if let w = windows.first(where: { $0.id == id }) { Arrange.put(w.place) } }
+    static func setWindows() {
+        guard !Demo.isOn else { return }
+        held.forEach { UnregisterEventHotKey($0) }
+        held = Prefs.shared.windowKeys ? windows.compactMap { register($0.key, optionKey | controlKey, $0.id) } : []
     }
 
     static func setSearch() {

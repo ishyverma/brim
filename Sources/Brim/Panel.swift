@@ -103,7 +103,8 @@ final class Panel: NSPanel {
                 guard e.window === Panel.shared else { return e }
                 let island = Island.shared, p = Panel.shared.local, on = island.widget(at: p)
                 if island.isOpen {
-                    if island.card?.frame.contains(p) == true || (on == .pill && island.openFace != nil) { island.keepOpen() } else if on == nil || on == .apps { island.clickedOutside() }
+                    let within = island.card?.frame.contains(p) == true || (on == .pill && island.openFace != nil)
+                    if !within, on == nil || on == .apps { island.clickedOutside() }
                 }
                 return e
             },
@@ -131,7 +132,7 @@ final class Panel: NSPanel {
         case .leftMouseUp:
             room.look()
             if island.surface == .drop { Task { try? await Task.sleep(for: .milliseconds(250)); if island.surface == .drop { island.show(.rest) } } }
-        default: island.pointer(on: on, at: p)
+        default: island.pointer(on: on)
         }
     }
 
@@ -192,6 +193,21 @@ final class Panel: NSPanel {
         collectionBehavior = on ? Self.visiting : Self.atHome
         Bar.shared.alone(on)
         orderFrontRegardless()
+    }
+
+    // MARK: Text
+
+    /// The first click into any field makes macOS build its text editor, with spelling and grammar, which froze the
+    /// first search for a tenth of a second. So Brim clicks into one itself, unseen, just after launch.
+    func warmText() {
+        guard let f = Field.Input.search, !isKeyWindow, Island.shared.surface == .rest else { return }
+        makeFirstResponder(f)
+        if let t = f.currentEditor() as? NSTextView {
+            // A name or a sum has no spelling to check.
+            t.isContinuousSpellCheckingEnabled = false; t.isGrammarCheckingEnabled = false; t.isAutomaticSpellingCorrectionEnabled = false; t.isAutomaticTextCompletionEnabled = false
+            t.isAutomaticQuoteSubstitutionEnabled = false; t.isAutomaticDashSubstitutionEnabled = false; t.isAutomaticTextReplacementEnabled = false; t.inlinePredictionType = .no; t.writingToolsBehavior = .none
+        }
+        makeFirstResponder(nil)
     }
 
     private func giveBack() {

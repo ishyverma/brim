@@ -23,7 +23,6 @@ typealias Local = SwiftUI.State
     }
 
     var welcomed: Bool { didSet { save(welcomed, forKey: "welcomedToBar") } }
-    var opensOnHover: Bool { didSet { save(opensOnHover, forKey: "opensOnHover") } }
     var personalFolders: Bool { didSet { save(personalFolders, forKey: "personalFolders") } }
     var city: String { didSet { save(city, forKey: "city") } }
     var searchKey: HotKey.Choice { didSet { save(searchKey.rawValue, forKey: "searchKey") } }
@@ -36,14 +35,17 @@ typealias Local = SwiftUI.State
     var atTop: Bool { didSet { save(atTop, forKey: "atTop") } }
     var badges: Bool { didSet { save(badges, forKey: "badges") } }
     var github: String { didSet { save(github, forKey: "github") } }
+    /// Remembering what is copied. Off until someone turns it on.
+    var clips: Bool { didSet { save(clips, forKey: "clips"); Clips.shared.start() } }
+    /// ⌃⌥ and the arrows move windows.
+    var windowKeys: Bool { didSet { save(windowKeys, forKey: "windowKeys"); HotKey.setWindows() } }
     var zones: [String] { didSet { save(zones, forKey: "zones") } }
 
     static let defaultRow: [Widget] = [.ai, .status, .pill, .apps, .github, .screen]
 
     private init() {
-        d.register(defaults: ["opensOnHover": true, "replacesDock": true, "magnifies": true, "badges": true])
+        d.register(defaults: ["replacesDock": true, "magnifies": true, "badges": true, "windowKeys": Arrange.rival == nil])
         welcomed = d.bool(forKey: "welcomedToBar")
-        opensOnHover = d.bool(forKey: "opensOnHover")
         personalFolders = d.bool(forKey: "personalFolders")
         city = d.string(forKey: "city") ?? ""
         searchKey = HotKey.Choice(rawValue: d.string(forKey: "searchKey") ?? "") ?? .shiftCommandSpace
@@ -57,6 +59,8 @@ typealias Local = SwiftUI.State
         atTop = Demo.isOn ? Demo.arguments.contains("--top") : d.bool(forKey: "atTop")
         badges = d.bool(forKey: "badges")
         github = Demo.isOn ? "alex" : d.string(forKey: "github") ?? ""
+        clips = Demo.isOn || d.bool(forKey: "clips")
+        windowKeys = d.bool(forKey: "windowKeys")
         zones = d.stringArray(forKey: "zones") ?? ["Europe/London", "America/New_York", "Asia/Tokyo"]
         if let r = Demo.value("--row") { row = r.split(separator: ",").compactMap { Widget(rawValue: String($0)) } }
     }

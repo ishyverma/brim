@@ -21,7 +21,7 @@ final class MenuBarItem: NSObject, NSMenuDelegate {
         m.removeAllItems()
         let prefs = Prefs.shared
         m.addItem(Menu.item("Search", "magnifyingglass") { Island.shared.toggleSearch() })
-        m.addItem(Menu.item("Settings…", "gearshape") { Island.shared.open(.settings, pin: true) })
+        m.addItem(Menu.item("Settings…", "gearshape") { Island.shared.open(.settings) })
         m.addItem(Menu.item(prefs.replacesDock ? "Bring Back the Dock" : "Put the Dock Away", "dock.rectangle") { prefs.replacesDock.toggle(); Panel.shared.applyDock() })
         m.addItem(.separator())
         m.addItem(Menu.item("Stop Brim", "power") { NSApp.terminate(nil) })

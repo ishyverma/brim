@@ -15,6 +15,8 @@ struct Result: Identifiable {
     var path: String?
     /// Sums and actions are drawn larger, in the accent colour.
     var isAnswer = false
+    /// Not worth learning from.
+    var isPassing = false
     var run: () -> Void
 }
 
@@ -23,6 +25,8 @@ struct Result: Identifiable {
     var query = "" { didSet { if query != oldValue { update() } } }
     private(set) var results: [Result] = []
     var selected = 0
+    enum Mode { case all, clips }
+    private(set) var mode = Mode.all
     /// How long the last search took, start to finish.
     private(set) var took = 0.0
     private(set) var fileCount = 0
@@ -122,7 +126,13 @@ struct Result: Identifiable {
         fileCount = index.count
     }
 
-    func reset() { query = ""; selected = 0; update(); Task { await loadApps() } }
+    /// Draws a full list once while nobody looks, so that the first letter finds its rows ready.
+    func warm(done: Bool = false) {
+        guard Island.shared.surface != .search else { return }
+        results = done ? [] : (0..<8).map { Result(id: "warm\($0)", title: "Terminal", subtitle: "Application", icon: .symbol("globe", .white)) {} }
+    }
+
+    func reset(_ m: Mode = .all) { SearchView.Hovering.last = NSEvent.mouseLocation; mode = m; query = ""; selected = 0; update(); if m == .all { Task { await loadApps() } } }
 
     // MARK: Searching
 
@@ -131,7 +141,7 @@ struct Result: Identifiable {
         let text = query.trimmingCharacters(in: .whitespaces), q = Matcher.normalise(text)
         var out: [Result] = []
 
-        if q.isEmpty {
+        if mode == .clips { out = clips(text) } else if q.isEmpty {
             out = apps.map { ($0, habits.bonus($0.id, "")) }.filter { $0.1 > 0 }.sorted { $0.1 > $1.1 }.prefix(5).map { app($0.0, 0) }
         } else {
             let key = String(decoding: q, as: UTF8.self)
@@ -159,6 +169,18 @@ struct Result: Identifiable {
         if resize { Bar.shared.apply(Motion.summoning) }
     }
 
+    private func clips(_ text: String) -> [Result] {
+        guard Prefs.shared.clips else {
+            return [Result(id: "clips on", title: "Remember what I copy", subtitle: "In memory only, gone when Brim quits. Passwords are left out.", icon: .symbol("doc.on.clipboard", Theme.shared.accent), hint: "Turn on") { Prefs.shared.clips = true; Island.shared.announceSoon(.added("Remembering from now on")) }]
+        }
+        let paste = Switcher.shared.canReach
+        return Clips.shared.all.lazy.filter { text.isEmpty || $0.words.localizedCaseInsensitiveContains(text) || $0.app.localizedCaseInsensitiveContains(text) }.prefix(8).map { c in
+            let icon: Result.Icon = switch c.content { case .text(let s): DevTools.colour(s).map { .symbol("circle.fill", Color(.sRGB, red: $0[0], green: $0[1], blue: $0[2])) } ?? .symbol(s.hasPrefix("http") ? "link" : "text.alignleft", .white.opacity(0.8)); case .image(let i, _): .image(i); case .files(let f): .file(f[0].path) }
+            let ago = Date.now.timeIntervalSince(c.at) < 60 ? "just now" : c.at.formatted(.relative(presentation: .numeric, unitsStyle: .abbreviated))
+            return Result(id: c.id.uuidString, title: c.title, subtitle: [c.app, ago].filter { !$0.isEmpty }.joined(separator: ", "), icon: icon, hint: paste ? "Paste" : "Copy", isPassing: true) { Clips.shared.use(c) }
+        }
+    }
+
     private static func short(_ path: String) -> String {
         let parent = (path as NSString).deletingLastPathComponent
         return parent.replacing(NSHomeDirectory(), with: "~", maxReplacements: 1)
@@ -181,6 +203,33 @@ struct Result: Identifiable {
         if let c = Calculator.convert(text) {
             let s = Calculator.format((c.value * 1000).rounded() / 1000) + " " + c.unit
             return [Result(id: "units", title: s, subtitle: text, icon: .symbol("arrow.left.arrow.right", accent), hint: "Copy", isAnswer: true) { copy(s) }]
+        }
+        let tools = DevTools.answers(text)
+        if !tools.isEmpty {
+            return tools.map { a in Result(id: "tool:" + a.id, title: a.value, subtitle: a.detail, icon: a.colour.map { .symbol("circle.fill", Color(.sRGB, red: $0[0], green: $0[1], blue: $0[2])) } ?? .symbol("chevron.left.forwardslash.chevron.right", accent), hint: "Copy", isAnswer: true) { copy(a.value) } }
+        }
+        let word = text.lowercased()
+        if word == "json" {
+            return [Result(id: "json", title: "Tidy the JSON you copied", subtitle: "Puts it back on the clipboard, laid out to be read", icon: .symbol("curlybraces", accent), hint: "Tidy", isAnswer: true) {
+                guard let s = NSPasteboard.general.string(forType: .string).flatMap(DevTools.tidy) else { return Island.shared.announceSoon(.trouble("What you copied is not JSON")) }
+                NSPasteboard.general.clearContents(); NSPasteboard.general.setString(s, forType: .string); Island.shared.announceSoon(.added("Tidied, and copied"))
+            }]
+        }
+        if word == "ip", let ip = System.address {
+            return [Result(id: "ip", title: ip, subtitle: "This Mac on your network", icon: .symbol("network", accent), hint: "Copy", isAnswer: true) { copy(ip) }]
+        }
+        if let m = word.wholeMatch(of: /(kill|stop|port|localhost|:)[ :]*(\d{2,5})?/), m.1 != ":" || m.2 != nil {
+            let found = Ports.shared.servers.filter { s in m.2.map { String(s.port).hasPrefix($0) } ?? true }.prefix(4), stops = m.1 == "kill" || m.1 == "stop"
+            if !found.isEmpty {
+                return found.map { s in
+                    Result(id: "port\(s.port)", title: (stops ? "Stop " : "Open ") + "localhost:\(s.port)", subtitle: [s.name, s.folder].filter { !$0.isEmpty }.joined(separator: " in "), icon: .symbol(stops ? "stop.circle.fill" : "network", stops ? .red : accent), hint: stops ? "Stop" : "Open", isAnswer: true) {
+                        if stops { Ports.shared.stop(s); Island.shared.announceSoon(.added("Stopped localhost:\(s.port)")) } else { Ports.shared.open(s) }
+                    }
+                }
+            }
+        }
+        if "join".hasPrefix(word), word.count > 1 || word == "j", let e = Agenda.shared.call, let u = e.join {
+            return [Result(id: "join", title: "Join \(e.title)", subtitle: e.start.formatted(date: .omitted, time: .shortened), icon: .symbol("video.fill", accent), hint: "Join", isAnswer: true) { if !Demo.isOn { NSWorkspace.shared.open(u) } }]
         }
         switch Phrase.parse(text) {
         case .timer(let seconds, let label):
@@ -206,7 +255,7 @@ struct Result: Identifiable {
             Result(id: "do:" + name, title: name, subtitle: detail, icon: .symbol(symbol, .white.opacity(0.8)), hint: "Do it", run: run)
         }
         func brim(_ t: Tab) -> Result {
-            Result(id: "tab:" + t.rawValue, title: t == .settings ? "Brim settings" : t.name, subtitle: "Brim", icon: .symbol(t.symbol, .white.opacity(0.8)), hint: "Show") { Task { Island.shared.open(t, pin: true) } }
+            Result(id: "tab:" + t.rawValue, title: t == .settings ? "Brim settings" : t.name, subtitle: "Brim", icon: .symbol(t.symbol, .white.opacity(0.8)), hint: "Show") { Task { Island.shared.open(t) } }
         }
         return Tab.allCases.map(brim) + personal.map { p in
             Result(id: "file:" + p, title: (p as NSString).lastPathComponent, subtitle: "~", icon: .file(p), path: p) { NSWorkspace.shared.open(URL(fileURLWithPath: p)) }
@@ -222,8 +271,12 @@ struct Result: Identifiable {
             action("Dark mode", "circle.lefthalf.filled", "Switches between light and dark") { System.shared.refresh(); System.shared.toggleDark() },
             action("Keep awake", "cup.and.saucer.fill", "Stops the display sleeping, or lets it again") { System.shared.toggleAwake() },
             action("Take a screenshot", "camera.viewfinder", "Opens Apple's screenshot tool") { System.shared.screenshot() },
+            action("Sleep", "powersleep", "Puts this Mac to sleep") { System.shared.sleep() },
+            action("Clipboard history", "doc.on.clipboard", "What you copied, ⌃⌥V") { Task { Island.shared.toggleClips() } },
+            action("Clear the clipboard history", "trash", "Forgets everything you copied") { Clips.shared.clear() },
+            action("Pick a colour", "eyedropper.halffull", "From anywhere on the screen") { Swatches.shared.pick() },
             action("Turn off display", "moon.zzz.fill", "The Mac keeps working") { System.shared.sleepDisplay() },
-        ]
+        ] + Arrange.names.map { a in action("Window: \(a.name.lowercased())", a.symbol, a.keys.isEmpty || !Prefs.shared.windowKeys ? "Moves the window you are in" : "Moves the window you are in, \(a.keys)") { Arrange.put(a.place) } }
     }
 
     // MARK: Keys
@@ -236,7 +289,7 @@ struct Result: Identifiable {
         let i = i ?? selected
         guard results.indices.contains(i) else { return }
         let r = results[i]
-        if r.id != "web", !r.isAnswer { habits.record(r.id, String(decoding: Matcher.normalise(query), as: UTF8.self)); Disk.save(habits, "habits") }
+        if r.id != "web", !r.isAnswer, !r.isPassing { habits.record(r.id, String(decoding: Matcher.normalise(query), as: UTF8.self)); Disk.save(habits, "habits") }
         Island.shared.show(.rest)
         if reveal, let p = r.path { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: p)]) } else { r.run() }
     }

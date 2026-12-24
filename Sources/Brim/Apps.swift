@@ -40,6 +40,7 @@ final class AppsView: NSView {
         let old = frame.origin
         let r = CGRect(x: f.minX, y: f.minY - (top ? Self.headroom : 0), width: f.width, height: f.height + Self.headroom)
         if frame != r { frame = r }
+        tip?.home = f
         fill()
         return old == .zero ? .zero : CGPoint(x: old.x - r.minX, y: old.y - r.minY)
     }
@@ -151,7 +152,7 @@ final class AppsView: NSView {
             return
         }
         // Once one app's windows are showing, the next one's come at once.
-        let wait = peek.isUp ? 60 : 420
+        let wait = peek.isUp ? 110 : 450
         peeking = Task {
             try? await Task.sleep(for: .milliseconds(wait))
             guard !Task.isCancelled, named == n, held == nil else { return }
@@ -246,6 +247,10 @@ final class AppsView: NSView {
         if i.pid == nil { m.addItem(Menu.item("Open", "arrow.up.forward.app") { bar.click(i) }) } else {
             m.addItem(Menu.item("Bring Forward", "macwindow") { bar.bringForward(i) })
             m.addItem(Menu.item("Hide", "eye.slash") { bar.hide(i) })
+            let move = NSMenuItem(title: "Move Window", action: nil, keyEquivalent: ""), sub = NSMenu()
+            move.image = NSImage(systemSymbolName: "rectangle.split.2x1", accessibilityDescription: nil)
+            for a in Arrange.names { sub.addItem(Menu.item(a.name, a.symbol) { bar.bringForward(i); Arrange.put(a.place, of: i.pid) }) }
+            move.submenu = sub; m.addItem(move)
         }
         m.addItem(.separator())
         m.addItem(Menu.item("Keep on the Bar", "pin", on: i.kept) { if i.kept { bar.unkeep(i.path) } else { bar.keep(i.path) } })
@@ -448,6 +453,15 @@ final class TipView: NSView {
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
     override func hitTest(_: NSPoint) -> NSView? { nil }
 
+    /// The apps' island, which the label comes out of and goes back into.
+    var home = CGRect.zero
+    /// Well inside the island, whatever its height: from here nothing of the drop shows.
+    private var inside: CGRect {
+        let h = min(18, home.height - 14), w = min(frame.width * 0.5, 44)
+        return CGRect(x: min(max(blobX - w / 2, home.minX + 12), home.maxX - 12 - w), y: home.midY - h / 2, width: w, height: h)
+    }
+    private var blobX: CGFloat { frame.midX }
+
     func show(_ s: String, at p: CGPoint, below b: Bool) {
         going?.cancel(); going = nil
         CATransaction.begin(); CATransaction.setDisableActions(true)
@@ -459,32 +473,47 @@ final class TipView: NSView {
             setFrameSize(CGSize(width: w, height: 30))
             text.frame = CGRect(x: 0, y: (30 - h) / 2, width: w, height: h)
         }
-        move(to: p)
-        blob.isHidden = false; blob.cornerRadius = 15; blob.bounds = CGRect(origin: .zero, size: frame.size)
-        if up { Motion.making.add("bounds.size.width", from: old - frame.width, to: blob); Motion.making.add("position.x", from: (frame.width - old) / 2, to: blob) } else {
+        place(p)
+        if up {
+            blob.bounds.size = frame.size; blob.position = frame.origin
+            Motion.making.add("bounds.size.width", from: old - frame.width, to: blob); Motion.making.add("position.x", from: (frame.width - old) / 2, to: blob)
+        } else {
             up = true
-            let a = Float(alphaValue)
+            let a = Float(alphaValue), rise = Glide(response: 0.3, damping: 0.74)
             alphaValue = 1
             layer?.fade(from: a, over: 0.16)
-            for l in [layer, blob] { Glide(response: 0.3, damping: 0.72).add("position.y", from: b ? 34 : -34, to: l) }
+            rise.add("position.y", from: b ? 26 : -26, to: layer)
+            if blob.isHidden { blob.removeAllAnimations(); drop(inside, nil); blob.isHidden = false }
+            drop(frame, rise)
         }
         CATransaction.commit()
     }
+    /// Follows its icon. Once it is on its way back it follows nothing.
     func move(to p: CGPoint) {
-        setFrameOrigin(CGPoint(x: (p.x - frame.width / 2).rounded(), y: below ? p.y - frame.height : p.y))
+        guard up else { return }
+        place(p)
         blob.position = frame.origin
+    }
+    private func place(_ p: CGPoint) { setFrameOrigin(CGPoint(x: (p.x - frame.width / 2).rounded(), y: below ? p.y - frame.height : p.y)) }
+    private func drop(_ r: CGRect, _ glide: Glide?) {
+        let was = CGRect(origin: blob.position, size: blob.bounds.size), radius = blob.cornerRadius
+        blob.position = r.origin; blob.bounds = CGRect(origin: .zero, size: r.size); blob.cornerRadius = r.height / 2
+        guard let glide else { return }
+        glide.add("position.x", from: was.minX - r.minX, to: blob); glide.add("position.y", from: was.minY - r.minY, to: blob)
+        glide.add("bounds.size.width", from: was.width - r.width, to: blob); glide.add("bounds.size.height", from: was.height - r.height, to: blob)
+        glide.add("cornerRadius", from: radius - r.height / 2, to: blob)
     }
     func hide() {
         guard up else { return }
         up = false; alphaValue = 0
         layer?.fade(from: 1, over: 0.07)
         CATransaction.begin(); CATransaction.setDisableActions(true)
-        let to = blob.position.y + (below ? 38 : -38)
-        Motion.summoning.add("position.y", from: blob.position.y - to, to: blob)
-        blob.position.y = to
+        drop(inside, Motion.summoning)
         CATransaction.commit()
-        going = Task { try? await Task.sleep(for: .milliseconds(260)); if !Task.isCancelled { blob.isHidden = true } }
+        going = Task { try? await Task.sleep(for: .seconds(0.45 * Demo.slow)); if !Task.isCancelled { blob.isHidden = true } }
     }
+    /// For the check: put away means put away.
+    var mistake: String? { up || blob.isHidden || home.contains(CGRect(origin: blob.position, size: blob.bounds.size)) ? nil : "an empty label was left at \(blob.position)" }
 }
 
 /// An app's windows, over its icon. Click one to go there.
@@ -517,18 +546,24 @@ final class PeekView: NSView {
 
     func look(_ pid: pid_t, _ path: String) async -> [Pane] {
         guard Switcher.shared.canSee, !Demo.isOn else { return Demo.isOn ? demo(path) : [] }
-        guard let all = try? await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true) else { return [] }
-        let mine = all.windows.filter { $0.owningApplication?.processID == pid && $0.windowLayer == 0 && $0.frame.width > 120 && $0.frame.height > 90 }.prefix(4)
-        var out: [Pane] = []
-        for w in mine {
-            let c = SCStreamConfiguration(), s = min(1, 400 / max(w.frame.width, 1))
-            c.width = max(1, Int(w.frame.width * s)); c.height = max(1, Int(w.frame.height * s)); c.showsCursor = false; c.ignoreShadowsSingleWindow = true
-            guard let shot = try? await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(desktopIndependentWindow: w), configuration: c) else { continue }
-            let app = w.owningApplication?.applicationName ?? ""
-            out.append(Pane(win: Win(window: w.windowID, pid: pid, title: w.title?.isEmpty == false ? w.title! : app, app: app, path: path), picture: NSImage(cgImage: shot, size: CGSize(width: shot.width / 2, height: shot.height / 2))))
+        guard let all = try? await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true), !Task.isCancelled else { return [] }
+        let mine = Array(all.windows.filter { $0.owningApplication?.processID == pid && $0.windowLayer == 0 && $0.frame.width > 120 && $0.frame.height > 90 }.prefix(4))
+        // A picture a few seconds old will do. New ones are taken side by side, not one after another.
+        let fresh = kept.filter { $0.value.at.timeIntervalSinceNow > -4 }
+        kept = fresh
+        await withTaskGroup(of: (CGWindowID, CGImage?).self) { group in
+            for w in mine where fresh[w.windowID] == nil {
+                let shot = Shot(w, width: 400)
+                group.addTask { await shot.take() }
+            }
+            for await (id, shot) in group { if let shot { kept[id] = (NSImage(cgImage: shot, size: CGSize(width: shot.width / 2, height: shot.height / 2)), .now) } }
         }
-        return out
+        return mine.compactMap { w in
+            let app = w.owningApplication?.applicationName ?? ""
+            return kept[w.windowID].map { Pane(win: Win(window: w.windowID, pid: pid, title: w.title?.isEmpty == false ? w.title! : app, app: app, path: path), picture: $0.picture) }
+        }
     }
+    private var kept: [CGWindowID: (picture: NSImage, at: Date)] = [:]
     private func demo(_ path: String) -> [Pane] {
         guard let u = Demo.wallpaper, let i = NSImage(contentsOf: u) else { return [] }
         return [("Trip to Lyon", 1), ("The Starry Night", 2)].map { Pane(win: Win(window: $0.1, pid: 1, title: $0.0, app: "", path: path), picture: i) }

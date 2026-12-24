@@ -70,8 +70,8 @@ enum Notice: Equatable {
     case power(charging: Bool, level: Int)
     case output(String)
     case finished(label: String, focus: Bool)
-    case soon(String, minutes: Int)
-    case added(String)
+    case soon(String, minutes: Int, join: URL? = nil)
+    case added(String), trouble(String)
 }
 
 enum Surface: Equatable {
@@ -90,8 +90,6 @@ enum Face: Hashable { case tab(Tab), notice, search, switcher, drop, welcome }
     private(set) var margin: CGFloat = 8
     /// How wide each island's content really is. The island is that and the same padding at both ends.
     private(set) var natural: [Widget: CGFloat] = [:]
-    /// Clicked open, so it stays until dismissed.
-    private(set) var pinned = false
     var typing = false
     /// An island in the hand, and where its middle is.
     @ObservationIgnored private(set) var carried: (widget: Widget, x: CGFloat)?
@@ -100,7 +98,7 @@ enum Face: Hashable { case tab(Tab), notice, search, switcher, drop, welcome }
     @ObservationIgnored private(set) var homes: [Widget: CGRect] = [:]
     @ObservationIgnored private(set) var frames: [Widget: CGRect] = [:]
     /// The card that is open: the island that opened it, and the one it grows out of.
-    @ObservationIgnored private(set) var card: (from: Widget, root: Widget, tab: Tab, frame: CGRect)?
+    @ObservationIgnored private(set) var card: (from: Widget, root: Widget, face: Face, frame: CGRect)?
     @ObservationIgnored private(set) var pitch: CGFloat = 40
     /// Islands run past the screen's edge, and fade there.
     @ObservationIgnored private(set) var overflows = false
@@ -108,9 +106,7 @@ enum Face: Hashable { case tab(Tab), notice, search, switcher, drop, welcome }
     @ObservationIgnored private var scroll: CGFloat?
     @ObservationIgnored private var scrollRoom: CGFloat = 0
 
-    @ObservationIgnored private var hover: Task<Void, Never>?
     @ObservationIgnored private var hovered: Widget?
-    @ObservationIgnored private var leaving: Task<Void, Never>?
     @ObservationIgnored private var dismissing: Task<Void, Never>?
     @ObservationIgnored private var announced: Set<String> = []
     /// The island that was clicked, when several open the same thing.
@@ -141,10 +137,9 @@ enum Face: Hashable { case tab(Tab), notice, search, switcher, drop, welcome }
     private var pillOpen: (face: Face, size: CGSize)? {
         switch surface {
         case .rest: nil
-        case .notice(let n): (.notice, CGSize(width: max(200, min(Self.width(of: NoticeView.text(n).joined(separator: "  "), 13) + 108, 420)), height: barHeight + 4))
+        case .notice(let n): (.notice, CGSize(width: max(200, min(Self.width(of: NoticeView.text(n).joined(separator: "  "), 13) + 108 + (NoticeView.hasButton(n) ? 62 : 0), 440)), height: barHeight + 4))
         case .panel: nil
-        case .search: (.search, CGSize(width: SearchView.width, height: Search.shared.height))
-        case .switcher: (.switcher, Switcher.shared.size)
+        case .search, .switcher: nil
         case .drop: (.drop, CGSize(width: 340, height: 104))
         case .welcome: (.welcome, CGSize(width: 440, height: 412))
         }
@@ -164,7 +159,7 @@ enum Face: Hashable { case tab(Tab), notice, search, switcher, drop, welcome }
             row.remove(at: from)
             let to = row.first { (homes[$0]?.midX ?? -.infinity) > c.x }.flatMap { row.firstIndex(of: $0) } ?? row.count
             row.insert(c.widget, at: to)
-            if row != prefs.row { prefs.row = row }
+            if row != prefs.row { prefs.row = row; NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
         }
         // Many apps move closer together before the row runs out of screen.
         func total() -> CGFloat { row.reduce(CGFloat(row.count - 1) * Self.gap) { $0 + restWidth($1) } }
@@ -207,7 +202,13 @@ enum Face: Hashable { case tab(Tab), notice, search, switcher, drop, welcome }
             // No island moves for a card. The day keeps to the corner, and comes up out of whichever island is nearest to it.
             let left = (t.isPage ? canvas.width - Self.gap - size.width : min(max(home.midX - size.width / 2, Self.gap), canvas.width - Self.gap - size.width)).rounded()
             let root = t.isPage ? homes.min { abs($0.value.midX - left - size.width / 2) < abs($1.value.midX - left - size.width / 2) }!.key : from
-            card = (from, root, t, CGRect(x: left, y: prefs.atTop ? home.minY - Self.gap - size.height : home.maxY + Self.gap, width: size.width, height: size.height))
+            card = (from, root, .tab(t), CGRect(x: left, y: prefs.atTop ? home.minY - Self.gap - size.height : home.maxY + Self.gap, width: size.width, height: size.height))
+        }
+        // Search and the switcher come up in the middle of the screen, out of whichever island is under them.
+        let middle: (Face, CGSize)? = switch surface { case .search: (.search, CGSize(width: SearchView.width, height: Search.shared.height)); case .switcher: (.switcher, Switcher.shared.size); default: nil }
+        if let (face, size) = middle {
+            let root = homes.min { abs($0.value.midX - canvas.width / 2) < abs($1.value.midX - canvas.width / 2) }!.key, home = homes[root]!
+            card = (root, root, face, CGRect(x: ((canvas.width - size.width) / 2).rounded(), y: prefs.atTop ? home.minY - Self.gap - size.height : home.maxY + Self.gap, width: size.width, height: size.height))
         }
         overflows = frames.values.contains { $0.minX < 2 || $0.maxX > canvas.width - 2 }
         if let c = carried, let f = frames[c.widget] { frames[c.widget]!.origin.x = c.x - f.width / 2 }
@@ -244,22 +245,20 @@ enum Face: Hashable { case tab(Tab), notice, search, switcher, drop, welcome }
 
     func show(_ next: Surface, by glide: Glide? = nil) {
         guard next != surface else { return }
-        dismissing?.cancel(); leaving?.cancel(); leaving = nil; hover?.cancel(); hovered = nil
+        dismissing?.cancel(); hovered = nil
         let quick = next == .search || next == .switcher || surface == .search || surface == .switcher
         surface = next
-        if next == .rest { pinned = false; typing = false }
+        if next == .rest { typing = false }
         // The keyboard first, then the picture: letters typed right after the shortcut must not be lost.
         Panel.shared.surfaceChanged()
         Room.shared.surfaceChanged()
         Bar.shared.apply(glide ?? (quick ? Motion.summoning : next == .rest ? Motion.closing : Motion.opening))
     }
 
-    func open(_ t: Tab, from w: Widget? = nil, pin: Bool = false) {
-        guard surface != .panel(t) || (w != nil && w != card?.from) else { if pin { pinned = true }; return }
-        let stay = pinned || pin
+    func open(_ t: Tab, from w: Widget? = nil) {
+        guard surface != .panel(t) || (w != nil && w != card?.from) else { return }
         opener = w
         if surface == .panel(t) { Bar.shared.apply(Motion.opening) } else { show(.panel(t)) }
-        pinned = stay
         switch t {
         case .controls: System.shared.refresh()
         case .settings: Switcher.shared.checkPermissions()
@@ -278,6 +277,12 @@ enum Face: Hashable { case tab(Tab), notice, search, switcher, drop, welcome }
         Search.shared.reset()
         show(.search)
     }
+    /// The same list, holding what was copied.
+    func toggleClips() {
+        if surface == .search { let was = Search.shared.mode; close(); if was == .clips { return } }
+        Search.shared.reset(.clips)
+        show(.search)
+    }
 
     // MARK: The pointer
 
@@ -291,57 +296,23 @@ enum Face: Hashable { case tab(Tab), notice, search, switcher, drop, welcome }
             return r.contains(p)
         }?.key
     }
-    /// On the open panel, or on the way between it and its island.
-    func isInside(_ p: CGPoint, margin m: CGFloat = 0) -> Bool {
-        if pillOpen != nil, let f = frames[.pill] { return f.insetBy(dx: -m, dy: -m).contains(p) }
-        guard let c = card, let f = frames[c.from] else { return false }
-        return c.frame.insetBy(dx: -m, dy: -max(m, Self.gap + 1)).contains(p) || f.insetBy(dx: -2, dy: -Self.gap).contains(p)
-    }
+    /// On what the pill has opened into.
+    func isInside(_ p: CGPoint, margin m: CGFloat = 0) -> Bool { pillOpen != nil && frames[.pill]?.insetBy(dx: -m, dy: -m).contains(p) == true }
 
-    /// Between the island that opened a card and the card: the triangle a hand would cross, and the bar itself.
-    private func isOnTheWay(_ p: CGPoint) -> Bool {
-        guard let c = card, let f = frames[c.from] else { return false }
-        if p.y > f.minY - Self.gap, p.y < f.maxY + Self.gap, p.x > min(f.minX, c.frame.minX), p.x < max(f.maxX, c.frame.maxX) { return true }
-        let near = f.midX < c.frame.midX ? c.frame.minX : c.frame.maxX, path = CGMutablePath()
-        path.addLines(between: [CGPoint(x: f.midX, y: f.midY), CGPoint(x: near, y: c.frame.minY), CGPoint(x: near, y: c.frame.maxY)]); path.closeSubpath()
-        return path.contains(p)
-    }
-
-    func pointer(on w: Widget?, at p: CGPoint) {
-        if isOpen {
-            if isInside(p, margin: 10) { leaving?.cancel(); leaving = nil; return }
-            guard case .panel = surface, !pinned, !typing, leaving == nil else { return }
-            // On its way from the island to a card further off, the pointer gets the time to arrive.
-            let wait = isOnTheWay(p) ? 700 : 240
-            leaving = Task {
-                try? await Task.sleep(for: .milliseconds(wait))
-                guard !Task.isCancelled else { return }
-                leaving = nil
-                show(.rest)
-            }
-            return
-        }
-        guard w != hovered else { return }
-        hovered = w
-        Bar.shared.light(w)
-        hover?.cancel(); hover = nil
-        guard w == .pill, Prefs.shared.opensOnHover else { return }
-        hover = Task {
-            // Long enough that a pointer on its way somewhere else does not set it off.
-            try? await Task.sleep(for: .milliseconds(160))
-            guard !Task.isCancelled, !Panel.shared.isPressed else { return }
-            open(.today)
-        }
+    /// Pointing only lights an island up. Opening one takes a click, for all of them alike.
+    func pointer(on w: Widget?) {
+        let on = isOpen ? nil : w
+        guard on != hovered else { return }
+        hovered = on
+        Bar.shared.light(on)
     }
 
     /// Like a menu: the same click that opened it closes it.
     func clicked(_ w: Widget) {
         guard let t = w.tab else { return }
-        // Pointing opened it, so the first click only keeps it.
-        if case .panel(let now) = surface, now == t, card?.from == w, pinned { show(.rest); return }
-        open(t, from: w, pin: true)
+        if case .panel(let now) = surface, now == t, card?.from == w { show(.rest); return }
+        open(t, from: w)
     }
-    func keepOpen() { pinned = true }
     func clickedOutside() {
         switch surface {
         case .panel, .search, .drop: show(.rest)
@@ -354,7 +325,6 @@ enum Face: Hashable { case tab(Tab), notice, search, switcher, drop, welcome }
     // MARK: Carrying an island somewhere else
 
     func carry(_ w: Widget, to x: CGFloat) {
-        hover?.cancel()
         carried = (w, x)
         Bar.shared.apply(Motion.making)
     }
@@ -365,7 +335,7 @@ enum Face: Hashable { case tab(Tab), notice, search, switcher, drop, welcome }
     func announce(_ n: Notice) {
         switch surface { case .rest, .notice: break; default: return }
         show(.notice(n), by: Motion.opening)
-        let stay: Double = switch n { case .finished: 9; case .soon: 7; default: 3.2 }
+        let stay: Double = switch n { case .finished: 9; case .soon(_, _, let join): join == nil ? 7 : 20; default: 3.2 }
         dismissing = Task {
             try? await Task.sleep(for: .seconds(stay))
             guard !Task.isCancelled, case .notice = surface else { return }
@@ -388,8 +358,8 @@ enum Face: Hashable { case tab(Tab), notice, search, switcher, drop, welcome }
         Weather.shared.refresh()
         guard let e = Agenda.shared.next else { return }
         let minutes = Int((e.start.timeIntervalSinceNow / 60).rounded(.up))
-        for mark in [30, 5] where minutes <= mark && minutes > mark - 2 && announced.insert("\(e.id)-\(mark)").inserted {
-            announce(.soon(e.title, minutes: minutes))
+        for mark in e.join == nil ? [30, 5] : [30, 5, 1] where minutes <= mark && minutes > mark - 2 && announced.insert("\(e.id)-\(mark)").inserted {
+            announce(.soon(e.title, minutes: minutes, join: minutes <= 5 ? e.join : nil))
         }
     }
 }
