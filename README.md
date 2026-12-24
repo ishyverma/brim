@@ -12,7 +12,7 @@ A row of liquid islands in place of the Mac's Dock, in the colours of your wallp
 
 | Island | At rest | Click it |
 |---|---|---|
-| The pill | the time, or a timer that drains round its edge | your day: weather, timer, focus, shelf, to-dos, GitHub, calendar. Pointing at it is enough |
+| The pill | the time, or a timer that drains round its edge | your day: weather, timer, focus, shelf, to-dos, GitHub, calendar |
 | Apps | search, your apps and folders, the Trash | opens or switches to an app |
 | Status | weather, Wi-Fi, battery | Wi-Fi, dark mode, volume, brightness, lock |
 | AI limits | how full Claude's and Codex's windows are | both limits, when they reset, when they run out at this pace |
@@ -41,8 +41,18 @@ hours with the fullest ones you have had. That is an estimate, and is marked ~.
 ## Keys
 
 - **⇧⌘Space** searches apps and files, does sums, and understands "timer 10 min" or "Gym Fri 7am".
-- **⌥Tab** shows every window. Type to narrow them down.
-- **⌃⌥D** walks along the apps: arrows, or a letter, then Return.
+- **⌥Tab** shows every window as a card. Tab, arrows or the mouse move along, 1 to 9 jump, letters narrow them down, ⌫ closes one.
+  Pictures of windows need Screen Recording, and reaching one exact window needs Accessibility.
+- **⌃⌥B** walks along the apps: arrows, or a letter, then Return.
+- **⌃⌥V** shows what you copied, once you turn that on in Settings. It is kept in memory only, and what password managers mark is left out.
+- **⌃⌥ and an arrow** sends a window to half the screen, then a third, then two thirds. ⌃⌥Return fills it, ⌃⌥C centres. These start
+  switched off if you already have Rectangle, Magnet, Moom or Loop.
+
+### Small jobs in search
+
+Return copies the answer: `uuid`, `now`, `1766600000`, `password 24`, `lorem 40`, `base64 text`, `unbase64 …`, `urlencode …`, `sha256 text`,
+`snake Some Name` (also `camel`, `pascal`, `kebab`), `hex 255`, `#2E5AA8`, `ip`. `json` tidies the JSON you copied, `kill 3000` stops a dev
+server, and `join` enters the call that is about to start.
 
 ## Your Dock
 
