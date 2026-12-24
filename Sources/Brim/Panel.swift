@@ -84,7 +84,7 @@ final class Panel: NSPanel {
     /// Everywhere but on an island the window lets the pointer through.
     func updateThrough() {
         guard !Demo.isOn else { return }
-        let p = local, on = isOverPeek || Bar.shared.isCarrying || Bar.shared.apps.isHolding || Island.shared.surface == .drop || Island.shared.widget(at: p) != nil
+        let p = local, on = isOverPeek || Bar.shared.isCarrying || Bar.shared.apps.isHolding || Island.shared.surface == .drop || Island.shared.card?.frame.contains(p) == true || (!Room.shared.tucked && Island.shared.widget(at: p) != nil)
         if ignoresMouseEvents == on { ignoresMouseEvents = !on }
     }
 
@@ -101,8 +101,10 @@ final class Panel: NSPanel {
             NSEvent.addLocalMonitorForEvents(matching: moves) { e in Panel.shared.moved(e.type); return e },
             NSEvent.addLocalMonitorForEvents(matching: downs) { e in
                 guard e.window === Panel.shared else { return e }
-                let on = Island.shared.widget(at: Panel.shared.local)
-                if Island.shared.isOpen, on != Island.shared.openWidget, on == nil || on == .apps { Island.shared.clickedOutside() } else if on == Island.shared.openWidget, let on { Island.shared.clicked(on) }
+                let island = Island.shared, p = Panel.shared.local, on = island.widget(at: p)
+                if island.isOpen {
+                    if island.card?.frame.contains(p) == true || (on == .pill && island.openFace != nil) { island.keepOpen() } else if on == nil || on == .apps { island.clickedOutside() }
+                }
                 return e
             },
             NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in Panel.shared.typed(e) ? nil : e },
@@ -119,7 +121,7 @@ final class Panel: NSPanel {
         wasNear = near
         room.pointer(atEdge: inside && depth <= 2 && depth > -40, near: near)
         updateThrough()
-        let on = room.tucked ? nil : island.widget(at: p, margin: island.isOpen ? 10 : 0)
+        let on = room.tucked || island.card?.frame.contains(p) == true ? nil : island.widget(at: p)
         if !Bar.shared.isCarrying {
             Bar.shared.apps.pointer(on == .apps && !island.isOpen ? p.x - island.frames[.apps]!.minX : nil)
             if Bar.shared.peek.isUp, on != .apps, !isOverPeek { Bar.shared.peek.leaveSoon() }
@@ -129,7 +131,7 @@ final class Panel: NSPanel {
         case .leftMouseUp:
             room.look()
             if island.surface == .drop { Task { try? await Task.sleep(for: .milliseconds(250)); if island.surface == .drop { island.show(.rest) } } }
-        default: island.pointer(on: on)
+        default: island.pointer(on: on, at: p)
         }
     }
 
@@ -137,7 +139,7 @@ final class Panel: NSPanel {
     private func dragged(_ p: CGPoint, _ on: Widget?) {
         let island = Island.shared
         if island.surface == .drop {
-            if island.widget(at: p, margin: 50) != .pill { island.show(.rest) }
+            if !island.isInside(p, margin: 50) { island.show(.rest) }
             return
         }
         guard on == .pill, !island.isOpen, !Bar.shared.isCarrying else { return }

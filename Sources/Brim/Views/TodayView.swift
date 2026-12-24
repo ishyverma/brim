@@ -27,13 +27,13 @@ private struct TodayHeader: View {
         TimelineView(.everyMinute) { t in
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(greeting).font(.system(size: 19, weight: .semibold, design: .rounded))
+                    Text(greeting).font(.fig(19, .semibold))
                     Text(t.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) + (agenda.next.map { " · \($0.title) at \($0.start.formatted(date: .omitted, time: .shortened))" } ?? ""))
-                        .font(.system(size: 13, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.55))
+                        .font(.fig(13, .medium)).foregroundStyle(.white.opacity(0.55))
                 }
                 .lineLimit(1)
                 Spacer(minLength: 10)
-                Text(t.date, format: .dateTime.hour().minute()).font(.system(size: 26, weight: .semibold, design: .rounded)).monospacedDigit().tracking(-0.4).fixedSize()
+                Text(t.date, format: .dateTime.hour().minute()).font(.fig(26, .semibold)).monospacedDigit().tracking(-0.4).fixedSize()
             }
         }
         .padding(.horizontal, 4).frame(height: 46, alignment: .top)
@@ -57,8 +57,8 @@ struct PlayerRow: View {
         HStack(spacing: 13) {
             Artwork(size: 64, radius: 14)
             VStack(alignment: .leading, spacing: 2) {
-                Text(media.track?.title ?? "").font(.system(size: 14.5, weight: .semibold, design: .rounded))
-                Text(media.track?.artist ?? "").font(.system(size: 12.5, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.55))
+                Text(media.track?.title ?? "").font(.fig(14.5, .semibold))
+                Text(media.track?.artist ?? "").font(.fig(12.5, .medium)).foregroundStyle(.white.opacity(0.55))
                 TimelineView(.periodic(from: .now, by: live && media.isPlaying && scrub == nil ? 1 : 3600)) { t in
                     let total = media.track?.duration ?? 0, at = scrub.map { $0 * total } ?? media.position(at: t.date)
                     HStack(spacing: 7) {
@@ -75,7 +75,7 @@ struct PlayerRow: View {
                         }
                         Text(Countdown.clock(total))
                     }
-                    .font(.system(size: 11, weight: .medium, design: .rounded)).monospacedDigit().foregroundStyle(.white.opacity(0.5))
+                    .font(.fig(11, .medium)).monospacedDigit().foregroundStyle(.white.opacity(0.5))
                 }
                 .frame(height: 18)
             }
@@ -103,9 +103,9 @@ struct WeatherStrip: View {
                 HStack(spacing: 11) {
                     Image(systemName: Weather.symbol(r.code, day: r.isDay)).symbolRenderingMode(.multicolor).font(.system(size: 25))
                     VStack(alignment: .leading, spacing: 0) {
-                        Text("\(r.temperature)°").font(.system(size: 23, weight: .semibold, design: .rounded)).tracking(-0.5)
-                        Text(Weather.words(r.code)).font(.system(size: 12, weight: .semibold, design: .rounded))
-                        Text(r.city).font(.system(size: 11.5, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.7))
+                        Text("\(r.temperature)°").font(.fig(23, .semibold)).tracking(-0.5)
+                        Text(Weather.words(r.code)).font(.fig(12, .semibold))
+                        Text(r.city).font(.fig(11.5, .medium)).foregroundStyle(.white.opacity(0.7))
                     }
                     Spacer(minLength: 6)
                     ForEach(r.hours.prefix(4)) { h in
@@ -114,7 +114,7 @@ struct WeatherStrip: View {
                             Image(systemName: Weather.symbol(h.code, day: h.isDay)).symbolRenderingMode(.multicolor).font(.system(size: 12)).frame(height: 14)
                             Text("\(h.temperature)°").fontWeight(.semibold)
                         }
-                        .font(.system(size: 11.5, weight: .medium, design: .rounded)).frame(width: 34)
+                        .font(.fig(11.5, .medium)).frame(width: 34)
                     }
                 }
                 .lineLimit(1).padding(.leading, 15).padding(.trailing, 10)
@@ -125,7 +125,7 @@ struct WeatherStrip: View {
                     Image(systemName: weather.failed ? "wifi.exclamationmark" : "cloud.sun.fill")
                     Text(weather.failed ? "No forecast for \(weather.place) just now" : "Looking outside…")
                 }
-                .font(.system(size: 13, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.5)).frame(maxWidth: .infinity, maxHeight: .infinity).background(.white.opacity(0.07))
+                .font(.fig(13, .medium)).foregroundStyle(.white.opacity(0.5)).frame(maxWidth: .infinity, maxHeight: .infinity).background(.white.opacity(0.07))
             }
         }
         .clipShape(.rect(cornerRadius: 18, style: .continuous))
@@ -206,7 +206,7 @@ private struct Cell<Content: View>: View {
 private struct Line: View {
     let text: String
     var dim = false
-    var body: some View { Text(text).font(.system(size: 14, weight: .semibold, design: .rounded)).foregroundStyle(.white.opacity(dim ? 0.42 : 0.96)).lineLimit(1) }
+    var body: some View { Text(text).font(.fig(14, .semibold)).foregroundStyle(.white.opacity(dim ? 0.42 : 0.96)).lineLimit(1) }
 }
 
 private struct TimerCell: View {
@@ -218,7 +218,7 @@ private struct TimerCell: View {
             if mine { RunningCell(symbol: "timer").transition(.materialise) } else if choosing {
                 HStack(spacing: 5) {
                     ForEach([5, 10, 20, 45], id: \.self) { m in
-                        Button { choosing = false; countdown.start(seconds: m * 60) } label: { Text("\(m)").font(.system(size: 13.5, weight: .semibold, design: .rounded)).frame(maxWidth: .infinity).frame(height: 36) }
+                        Button { choosing = false; countdown.start(seconds: m * 60) } label: { Text("\(m)").font(.fig(13.5, .semibold)).frame(maxWidth: .infinity).frame(height: 36) }
                             .buttonStyle(Lit(radius: 11, base: 0.09)).accessibilityLabel("\(m) minutes")
                     }
                 }
@@ -330,8 +330,8 @@ struct DayCard: View {
                     let on = Calendar.current.isDate(d, inSameDayAs: day), today = Calendar.current.isDateInToday(d)
                     Button { withAnimation(Motion.select) { day = d } } label: {
                         VStack(spacing: 3) {
-                            Text(d, format: .dateTime.weekday(.abbreviated)).font(.system(size: 11, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.55))
-                            Text(d, format: .dateTime.day()).font(.system(size: 13.5, weight: .semibold, design: .rounded)).foregroundStyle(today ? .black.opacity(0.85) : .white.opacity(0.94))
+                            Text(d, format: .dateTime.weekday(.abbreviated)).font(.fig(11, .medium)).foregroundStyle(.white.opacity(0.55))
+                            Text(d, format: .dateTime.day()).font(.fig(13.5, .semibold)).foregroundStyle(today ? .black.opacity(0.85) : .white.opacity(0.94))
                                 .frame(width: 25, height: 25).background { if today { Circle().fill(theme.accent) } }
                             HStack(spacing: 2.5) { ForEach(agenda.on(d).prefix(3)) { _ in Circle().fill(theme.accent).frame(width: 3.5) } }.frame(height: 4)
                         }
@@ -362,12 +362,12 @@ struct DayCard: View {
             if !agenda.canRead {
                 Button(action: agenda.ask) {
                     HStack {
-                        Text("Show my calendar here").font(.system(size: 13.5, weight: .semibold, design: .rounded))
+                        Text("Show my calendar here").font(.fig(13.5, .semibold))
                         Spacer(); Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.4))
                     }.padding(.horizontal, 13).frame(height: 35)
                 }.buttonStyle(Lit(radius: 12, base: 0.07))
             } else if events.isEmpty {
-                Text(today ? "Nothing planned. Enjoy it." : "Nothing planned").font(.system(size: 13, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.42)).frame(maxWidth: .infinity, minHeight: 90)
+                Text(today ? "Nothing planned. Enjoy it." : "Nothing planned").font(.fig(13, .medium)).foregroundStyle(.white.opacity(0.42)).frame(maxWidth: .infinity, minHeight: 90)
             }
             ForEach(sorted.prefix(room)) { e in
                 HStack(spacing: 0) {
@@ -376,11 +376,11 @@ struct DayCard: View {
                     Spacer(minLength: 6)
                     Circle().fill(e.color).frame(width: 6)
                 }
-                .font(.system(size: 13.5, weight: .semibold, design: .rounded)).lineLimit(1)
+                .font(.fig(13.5, .semibold)).lineLimit(1)
                 .padding(.horizontal, 13).frame(height: 35).card(12, fill: 0.06)
                 .opacity(today && !e.allDay && e.end <= .now ? 0.5 : 1)
             }
-            if sorted.count > room { Text("\(sorted.count - room) more").font(.system(size: 12.5, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.5)).padding(.leading, 13) }
+            if sorted.count > room { Text("\(sorted.count - room) more").font(.fig(12.5, .medium)).foregroundStyle(.white.opacity(0.5)).padding(.leading, 13) }
         }
     }
 
@@ -407,7 +407,7 @@ struct TasksView: View {
     @Local private var entry = ""
     var body: some View {
         VStack(spacing: 12) {
-            PageHeader(title: "To do") { Text(todos.open.isEmpty ? "" : "\(todos.open.count) left").font(.system(size: 13, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.5)) }
+            PageHeader(title: "To do") { Text(todos.open.isEmpty ? "" : "\(todos.open.count) left").font(.fig(13, .medium)).foregroundStyle(.white.opacity(0.5)) }
             ScrollView {
                 VStack(spacing: 5) {
                     ForEach(todos.items) { t in
@@ -417,11 +417,11 @@ struct TasksView: View {
                                 Text(t.text).strikethrough(t.done).opacity(t.done ? 0.45 : 1).lineLimit(2).multilineTextAlignment(.leading)
                                 Spacer(minLength: 0)
                             }
-                            .font(.system(size: 14, weight: .semibold, design: .rounded)).padding(.horizontal, 13).frame(minHeight: 42)
+                            .font(.fig(14, .semibold)).padding(.horizontal, 13).frame(minHeight: 42)
                         }
                         .buttonStyle(Lit(radius: 13, base: 0.06)).transition(.materialise).accessibilityValue(t.done ? "Done" : "To do")
                     }
-                    if todos.items.isEmpty { Text("All done").font(.system(size: 13.5, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.42)).frame(maxWidth: .infinity, minHeight: 200) }
+                    if todos.items.isEmpty { Text("All done").font(.fig(13.5, .medium)).foregroundStyle(.white.opacity(0.42)).frame(maxWidth: .infinity, minHeight: 200) }
                 }
             }
             .scrollIndicators(.never)

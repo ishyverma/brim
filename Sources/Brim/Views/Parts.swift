@@ -68,7 +68,7 @@ struct Label2: View {
             Spacer(minLength: 4)
             Text(detail).monospacedDigit().foregroundStyle(.white.opacity(0.45))
         }
-        .font(.system(size: 12.5, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.62)).lineLimit(1)
+        .font(.fig(12.5, .medium)).foregroundStyle(.white.opacity(0.62)).lineLimit(1)
     }
 }
 
@@ -80,7 +80,7 @@ struct PageHeader<Trailing: View>: View {
         HStack(spacing: 8) {
             Button { Island.shared.open(.today, pin: true) } label: { Image(systemName: "chevron.left").font(.system(size: 13, weight: .bold)).frame(width: 30, height: 30).background(.white.opacity(0.08), in: .circle) }
                 .buttonStyle(Press(scale: 0.9)).accessibilityLabel("Back to today")
-            Text(title).font(.system(size: 18, weight: .semibold, design: .rounded))
+            Text(title).font(.fig(18, .semibold))
             Spacer()
             trailing()
         }
@@ -233,8 +233,75 @@ struct CountdownText: View {
     }
     private func label(_ d: Date) -> some View {
         let left = countdown.left(at: d)
-        return Text(Countdown.clock(left)).font(.system(size: size, weight: .semibold, design: .rounded)).monospacedDigit()
+        return Text(Countdown.clock(left)).font(.fig(size, .semibold)).monospacedDigit()
             .contentTransition(rolls ? .numericText(countsDown: true) : .identity).animation(rolls ? Motion.settle : nil, value: Int(left.rounded(.up)))
+    }
+}
+
+/// Two rings, one in the other: the week outside, the hours inside.
+struct Rings: View {
+    var outer: Double?, inner: Double?
+    var line: CGFloat = 7
+    var body: some View {
+        let a = Theme.shared.accent
+        ZStack {
+            if let outer { ring(outer, a.opacity(0.75), 0) }
+            ring(inner ?? 0, (inner ?? 0) >= 0.9 ? .orange : outer == nil ? a : .white.opacity(0.88), outer == nil ? 0 : line * 1.45)
+        }
+        .animation(Motion.settle, value: inner).animation(Motion.settle, value: outer)
+    }
+    private func ring(_ v: Double, _ c: Color, _ inset: CGFloat) -> some View {
+        ZStack {
+            Circle().stroke(.white.opacity(0.13), lineWidth: line)
+            Circle().trim(from: 0, to: max(0.004, min(1, v))).stroke(c, style: .init(lineWidth: line, lineCap: .round)).rotationEffect(.degrees(-90))
+        }
+        .padding(line / 2 + inset)
+    }
+}
+
+/// Seven days, today last.
+struct WeekBars: View {
+    let days: [Double]
+    var text: ((Double) -> String)?
+    var body: some View {
+        let top = max(days.max() ?? 0, 0.0001), accent = Theme.shared.accent
+        HStack(spacing: 8) {
+            ForEach(Array(days.enumerated()), id: \.offset) { i, v in
+                let day = Calendar.current.date(byAdding: .day, value: i - 6, to: .now) ?? .now
+                VStack(spacing: 6) {
+                    GeometryReader { g in
+                        ZStack(alignment: .bottom) {
+                            RoundedRectangle(cornerRadius: 6, style: .continuous).fill(.white.opacity(0.06))
+                            RoundedRectangle(cornerRadius: 6, style: .continuous).fill(accent.opacity(i == 6 ? 1 : 0.55)).frame(height: v <= 0 ? 0 : max(5, g.size.height * v / top))
+                        }
+                    }
+                    Text(day, format: .dateTime.weekday(.narrow)).font(.fig(11.5)).foregroundStyle(.white.opacity(i == 6 ? 0.95 : 0.45))
+                }
+                .help(text?(v) ?? "")
+                .accessibilityElement().accessibilityLabel(day.formatted(.dateTime.weekday(.wide))).accessibilityValue(text?(v) ?? "")
+            }
+        }
+        .animation(Motion.settle, value: days)
+    }
+}
+
+/// The quiet name at the top of a card.
+struct CardTitle<Trailing: View>: View {
+    let name: String
+    @ViewBuilder var trailing: () -> Trailing
+    var body: some View {
+        HStack(spacing: 8) { Text(name).font(.fig(13.5, .medium)).foregroundStyle(.white.opacity(0.5)); Spacer(); trailing() }.frame(height: 26)
+    }
+}
+
+struct Chip: View {
+    let text: String
+    var symbol: String?
+    var bright = false
+    var body: some View {
+        HStack(spacing: 5) { if let symbol { Image(systemName: symbol).font(.system(size: 10.5, weight: .bold)) }; Text(text) }
+            .font(.fig(12)).foregroundStyle(bright ? .black.opacity(0.85) : .white.opacity(0.85)).padding(.horizontal, 11).frame(height: 26)
+            .background(bright ? AnyShapeStyle(Theme.shared.accent) : AnyShapeStyle(.white.opacity(0.1)), in: .capsule)
     }
 }
 
@@ -281,7 +348,7 @@ struct FatSlider: View {
                         .buttonStyle(Press()).allowsHitTesting(tapIcon != nil)
                         .foregroundStyle(value > 0.1 ? .black.opacity(0.75) : .white.opacity(0.8))
                     Spacer()
-                    Text(showsValue ? "\(Int((value * 100).rounded()))" : "").font(.system(size: 13, weight: .semibold, design: .rounded)).monospacedDigit().padding(.trailing, 14)
+                    Text(showsValue ? "\(Int((value * 100).rounded()))" : "").font(.fig(13, .semibold)).monospacedDigit().padding(.trailing, 14)
                         .foregroundStyle(value > 0.94 ? .black.opacity(0.7) : .white.opacity(0.6))
                 }
             }
@@ -319,7 +386,7 @@ struct Field: NSViewRepresentable {
         f.delegate = context.coordinator
         f.isBordered = false; f.drawsBackground = false; f.focusRingType = .none; f.lineBreakMode = .byTruncatingTail
         f.cell?.usesSingleLineMode = true; f.cell?.isScrollable = true
-        f.font = .systemFont(ofSize: size, weight: weight); f.textColor = .white
+        f.font = .fig(size, weight); f.textColor = .white
         f.placeholderAttributedString = NSAttributedString(string: placeholder, attributes: [.font: f.font!, .foregroundColor: NSColor.white.withAlphaComponent(0.38)])
         if isSearch { Input.search = f }
         f.stringValue = text

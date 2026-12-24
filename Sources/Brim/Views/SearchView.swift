@@ -37,7 +37,7 @@ struct SearchView: View {
             Spacer()
             Text(search.indexing ? "Reading file names…" : String(format: "%.1f ms", search.took) + (search.fileCount > 0 ? " for \(search.fileCount.formatted()) files" : "")).monospacedDigit()
         }
-        .font(.system(size: 11.5, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.42)).padding(.horizontal, 20).frame(height: 40)
+        .font(.fig(11.5, .medium)).foregroundStyle(.white.opacity(0.42)).padding(.horizontal, 20).frame(height: 40)
     }
     private var field: some View {
         HStack(spacing: 11) {
@@ -70,7 +70,7 @@ struct SearchView: View {
 struct Key: View {
     let s: String
     init(_ s: String) { self.s = s }
-    var body: some View { Text(s).font(.system(size: 10.5, weight: .semibold)).foregroundStyle(.white.opacity(0.55)).padding(.horizontal, 6).frame(height: 18).background(.white.opacity(0.1), in: .rect(cornerRadius: 5, style: .continuous)) }
+    var body: some View { Text(s).font(.fig(10.5, .semibold)).foregroundStyle(.white.opacity(0.55)).padding(.horizontal, 6).frame(height: 18).background(.white.opacity(0.1), in: .rect(cornerRadius: 5, style: .continuous)) }
 }
 
 private struct ResultRow: View {
@@ -87,11 +87,11 @@ private struct ResultRow: View {
             }
             .frame(width: 30, height: 30)
             VStack(alignment: .leading, spacing: 1) {
-                Text(result.title).font(.system(size: result.isAnswer ? 17 : 13.5, weight: .semibold, design: result.isAnswer ? .rounded : .default)).foregroundStyle(result.isAnswer ? theme.accent : .white).lineLimit(1).truncationMode(.middle)
-                Text(result.subtitle).font(.system(size: 11)).foregroundStyle(.white.opacity(0.45)).lineLimit(1).truncationMode(.middle)
+                Text(result.title).font(.fig(result.isAnswer ? 17 : 14)).foregroundStyle(result.isAnswer ? theme.accent : .white).lineLimit(1).truncationMode(.middle)
+                Text(result.subtitle).font(.fig(11, .medium)).foregroundStyle(.white.opacity(0.45)).lineLimit(1).truncationMode(.middle)
             }
             Spacer(minLength: 8)
-            if on { Text("\(result.hint) ↩").font(.system(size: 11.5, weight: .medium)).foregroundStyle(.white.opacity(0.5)) }
+            if on { Text("\(result.hint) ↩").font(.fig(11.5, .medium)).foregroundStyle(.white.opacity(0.5)) }
         }
         .padding(.horizontal, 10).frame(height: Search.rowHeight)
         .accessibilityElement(children: .combine).accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
@@ -111,11 +111,11 @@ struct SwitcherView: View {
                         .onTapGesture { switcher.pick(w) }
                 }
             }
-            .overlay { if switcher.shown.isEmpty { Text("No window called “\(switcher.filter)”").font(.system(size: 13)).foregroundStyle(.white.opacity(0.5)).padding(.top, 70) } }
+            .overlay { if switcher.shown.isEmpty { Text("No window called “\(switcher.filter)”").font(.fig(13, .medium)).foregroundStyle(.white.opacity(0.5)).padding(.top, 70) } }
             Spacer(minLength: 0)
             HStack(spacing: 7) {
                 Image(systemName: "magnifyingglass").foregroundStyle(theme.accent)
-                Text(switcher.filter.isEmpty ? "Type to find a window" : switcher.filter).font(.system(size: 13, weight: switcher.filter.isEmpty ? .regular : .semibold)).foregroundStyle(.white.opacity(switcher.filter.isEmpty ? 0.45 : 1))
+                Text(switcher.filter.isEmpty ? "Type to find a window" : switcher.filter).font(.fig(13, switcher.filter.isEmpty ? .medium : .semibold)).foregroundStyle(.white.opacity(switcher.filter.isEmpty ? 0.45 : 1))
                 Spacer()
                 if !switcher.canReach { Button { switcher.askToReach() } label: { Text("Allow choosing one of an app’s windows").fontWeight(.semibold).foregroundStyle(theme.accent) }.buttonStyle(Press()) }
                 else if switcher.canSee { Key("1–9"); Text("jump"); Key("esc").padding(.leading, 5); Text("cancel") }
@@ -135,12 +135,12 @@ struct SwitcherView: View {
                 else { FileIcon(path: w.path).frame(width: 46, height: 46) }
             }
             .frame(height: 98)
-            .overlay(alignment: .topLeading) { if i < 9 { Text("\(i + 1)").font(.system(size: 10, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.85)).frame(width: 17, height: 17).background(.black.opacity(0.55), in: .rect(cornerRadius: 5, style: .continuous)).padding(5) } }
+            .overlay(alignment: .topLeading) { if i < 9 { Text("\(i + 1)").font(.fig(10, .bold)).foregroundStyle(.white.opacity(0.85)).frame(width: 17, height: 17).background(.black.opacity(0.55), in: .rect(cornerRadius: 5, style: .continuous)).padding(5) } }
             HStack(spacing: 7) {
                 FileIcon(path: w.path).frame(width: 18, height: 18)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(w.title).font(.system(size: 11.5, weight: .semibold)).lineLimit(1)
-                    Text(w.app).font(.system(size: 10)).foregroundStyle(.white.opacity(0.45)).lineLimit(1)
+                    Text(w.title).font(.fig(11.5, .semibold)).lineLimit(1)
+                    Text(w.app).font(.fig(10, .medium)).foregroundStyle(.white.opacity(0.45)).lineLimit(1)
                 }
                 Spacer(minLength: 0)
             }

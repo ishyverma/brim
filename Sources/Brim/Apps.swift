@@ -14,7 +14,7 @@ final class AppsView: NSView {
     weak var tip: TipView?
     /// Room above the bar for icons that rise.
     private static let headroom: CGFloat = 30
-    private static let inset: CGFloat = 7
+    private static let inset: CGFloat = 6
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -35,10 +35,13 @@ final class AppsView: NSView {
     private func middle(_ n: Int) -> CGFloat { Self.inset + pitch * (CGFloat(n) + 0.5) }
     private var floor: CGFloat { (top ? Self.headroom : 0) + (bar - side) / 2 + 1 }
 
-    func place(_ f: CGRect) {
+    /// Returns how far it was moved.
+    func place(_ f: CGRect) -> CGPoint {
+        let old = frame.origin
         let r = CGRect(x: f.minX, y: f.minY - (top ? Self.headroom : 0), width: f.width, height: f.height + Self.headroom)
         if frame != r { frame = r }
         fill()
+        return old == .zero ? .zero : CGPoint(x: old.x - r.minX, y: old.y - r.minY)
     }
 
     /// Matches the icons to the apps. Those that stay glide to their new places; new ones grow in, others shrink away.
@@ -133,7 +136,7 @@ final class AppsView: NSView {
     private var peeking: Task<Void, Never>?
     private func tipPoint(_ n: Int) -> CGPoint {
         let rise = amount * 0.38 * side
-        return CGPoint(x: frame.minX + middle(n) + lean(n).shift, y: top ? frame.maxY - bar - 12 - rise : frame.minY + bar + 12 + rise)
+        return CGPoint(x: frame.minX + middle(n) + lean(n).shift, y: top ? frame.maxY - bar - 11 - rise : frame.minY + bar + 11 + rise)
     }
     private func label() {
         guard let n = named, slots.indices.contains(n), !Island.shared.isOpen, pressedAt == nil || held != nil else { tip?.hide(); return }
@@ -429,50 +432,58 @@ final class IconView: NSView {
     }
 }
 
-/// The name over an icon.
+/// The name over an icon. It rises out of the bar like a drop, and follows the pointer along.
 final class TipView: NSView {
-    private let text = NSTextField(labelWithString: "")
-    private var up = false
-    private var below = false
-    override init(frame: NSRect) {
-        super.init(frame: frame)
+    private let text = NSTextField(labelWithString: ""), blob: CALayer
+    private var up = false, below = false, going: Task<Void, Never>?
+    init(body: CALayer) {
+        blob = body
+        super.init(frame: .zero)
         wantsLayer = true
-        text.font = .systemFont(ofSize: 13, weight: .semibold); text.textColor = .white; text.alignment = .center
+        text.font = .fig(13); text.textColor = .white; text.alignment = .center
         addSubview(text)
-        layer?.cornerCurve = .continuous; layer?.cornerRadius = 14; layer?.borderWidth = 1; layer?.borderColor = CGColor(gray: 1, alpha: 0.12)
-        layer?.shadowColor = .black; layer?.shadowOpacity = 0.35; layer?.shadowRadius = 9; layer?.shadowOffset = CGSize(width: 0, height: -3)
         alphaValue = 0
         setAccessibilityHidden(true)
     }
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
     override func hitTest(_: NSPoint) -> NSView? { nil }
-    func paint() { layer?.backgroundColor = NSColor(Theme.shared.body).cgColor }
 
     func show(_ s: String, at p: CGPoint, below b: Bool) {
+        going?.cancel(); going = nil
         CATransaction.begin(); CATransaction.setDisableActions(true)
         below = b
+        let old = frame.width
         if text.stringValue != s || frame.isEmpty {
             text.stringValue = s
-            let w = min(320, text.intrinsicContentSize.width.rounded(.up)) + 26
-            setFrameSize(CGSize(width: w, height: 28))
-            text.frame = CGRect(x: 8, y: 5.5, width: w - 16, height: 17)
+            let w = min(320, text.intrinsicContentSize.width.rounded(.up)) + 28, h = text.intrinsicContentSize.height
+            setFrameSize(CGSize(width: w, height: 30))
+            text.frame = CGRect(x: 0, y: (30 - h) / 2, width: w, height: h)
         }
-        layer?.shadowPath = CGPath(roundedRect: bounds, cornerWidth: 14, cornerHeight: 14, transform: nil)
         move(to: p)
-        if !up {
+        blob.isHidden = false; blob.cornerRadius = 15; blob.bounds = CGRect(origin: .zero, size: frame.size)
+        if up { Motion.making.add("bounds.size.width", from: old - frame.width, to: blob); Motion.making.add("position.x", from: (frame.width - old) / 2, to: blob) } else {
             up = true
             let a = Float(alphaValue)
             alphaValue = 1
-            layer?.fade(from: a, over: 0.1)
-            Motion.making.add("transform.translation.y", from: b ? 5 : -5, to: layer)
+            layer?.fade(from: a, over: 0.16)
+            for l in [layer, blob] { Glide(response: 0.3, damping: 0.72).add("position.y", from: b ? 34 : -34, to: l) }
         }
         CATransaction.commit()
     }
-    func move(to p: CGPoint) { setFrameOrigin(CGPoint(x: (p.x - frame.width / 2).rounded(), y: below ? p.y - frame.height : p.y)) }
+    func move(to p: CGPoint) {
+        setFrameOrigin(CGPoint(x: (p.x - frame.width / 2).rounded(), y: below ? p.y - frame.height : p.y))
+        blob.position = frame.origin
+    }
     func hide() {
         guard up else { return }
         up = false; alphaValue = 0
-        layer?.fade(from: 1, over: 0.09)
+        layer?.fade(from: 1, over: 0.07)
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        let to = blob.position.y + (below ? 38 : -38)
+        Motion.summoning.add("position.y", from: blob.position.y - to, to: blob)
+        blob.position.y = to
+        CATransaction.commit()
+        going = Task { try? await Task.sleep(for: .milliseconds(260)); if !Task.isCancelled { blob.isHidden = true } }
     }
 }
 
@@ -502,7 +513,7 @@ final class PeekView: NSView {
     override func acceptsFirstMouse(for _: NSEvent?) -> Bool { true }
 
     /// The way from the icon counts as part of it.
-    func holds(_ p: CGPoint) -> Bool { isUp && frame.insetBy(dx: 0, dy: -14).contains(p) }
+    func holds(_ p: CGPoint) -> Bool { isUp && frame.insetBy(dx: 0, dy: -16).contains(p) }
 
     func look(_ pid: pid_t, _ path: String) async -> [Pane] {
         guard Switcher.shared.canSee, !Demo.isOn else { return Demo.isOn ? demo(path) : [] }
@@ -565,7 +576,7 @@ final class PeekView: NSView {
                 ForEach(content.panes) { p in
                     Button { Bar.shared.peek.hide(); Switcher.bringForward(p.win) } label: {
                         VStack(alignment: .leading, spacing: 7) {
-                            Text(p.win.title).font(.system(size: 12, weight: .semibold)).lineLimit(1).padding(.horizontal, 4)
+                            Text(p.win.title).font(.fig(12, .semibold)).lineLimit(1).padding(.horizontal, 4)
                             Image(nsImage: p.picture).resizable().interpolation(.high).aspectRatio(contentMode: .fit).clipShape(.rect(cornerRadius: 8, style: .continuous)).frame(maxWidth: .infinity, maxHeight: .infinity)
                         }
                         .padding(8).frame(width: PeekView.pane.width, height: PeekView.pane.height)

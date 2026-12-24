@@ -25,15 +25,15 @@ enum Motion {
     static var reduced: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
     /// Opening under the pointer: a touch of life.
-    static let opening = Glide(response: 0.36, damping: 0.84)
+    static let opening = Glide(response: 0.42, damping: 0.78)
     /// Folding away: quicker, and no overshoot.
-    static let closing = Glide(response: 0.28, damping: 1)
+    static let closing = Glide(response: 0.32, damping: 1)
     /// Search and the switcher come from the keyboard, many times a day. They get out of the way.
     static let summoning = Glide(response: 0.2, damping: 1)
     /// Neighbours making room, and changes of size.
-    static let making = Glide(response: 0.3, damping: 0.92)
+    static let making = Glide(response: 0.36, damping: 0.86)
     /// Let go of in the air.
-    static let landing = Glide(response: 0.32, damping: 0.74)
+    static let landing = Glide(response: 0.4, damping: 0.7)
 
     // The same feel for what moves inside a panel.
     static var summon: Animation { summoning.swiftUI }
@@ -50,6 +50,22 @@ extension CALayer {
         a.fromValue = old - opacity; a.toValue = 0; a.isAdditive = true
         a.duration = seconds * Demo.slow; a.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0, 0, 1)
         add(a, forKey: nil)
+    }
+}
+
+extension CALayer {
+    /// Comes into focus, or goes out of it, while it fades. The window server does the blurring.
+    func focus(from radius: CGFloat, over seconds: Double) {
+        guard !Motion.reduced, let f = Filter.blur(0) else { return }
+        filters = [f]
+        let a = CABasicAnimation(keyPath: "filters.blur.inputRadius")
+        a.fromValue = radius; a.toValue = 0; a.duration = seconds * Demo.slow
+        a.timingFunction = CAMediaTimingFunction(controlPoints: 0.16, 1, 0.3, 1)
+        CATransaction.begin()
+        // A filter that does nothing still costs a pass, so it goes when it is done.
+        CATransaction.setCompletionBlock { [weak self] in MainActor.assumeIsolated { if self?.animation(forKey: "focus") == nil { self?.filters = nil } } }
+        add(a, forKey: "focus")
+        CATransaction.commit()
     }
 }
 

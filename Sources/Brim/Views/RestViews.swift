@@ -28,32 +28,92 @@ struct RestView: View {
             switch widget {
             case .pill: PillRest()
             case .status: StatusRest()
+            case .ai: AIRest()
+            case .github: GitHubRest()
+            case .screen: ScreenRest()
+            case .ports: PortsRest()
+            case .picker: PickerRest()
             case .memory: MemoryRest()
             case .processor: ProcessorRest()
             case .network: NetworkRest()
-            case .github: GitHubRest()
-            case .art: ArtRest()
             case .world: WorldRest()
             case .next: NextRest()
             case .apps: EmptyView()
             }
         }
-        .font(.system(size: 13, weight: .semibold, design: .rounded)).monospacedDigit().foregroundStyle(.white.opacity(0.94)).lineLimit(1)
+        .font(.fig(13)).monospacedDigit().foregroundStyle(.white.opacity(0.95)).lineLimit(1)
+        .fixedSize()
+        // The island is as wide as this, and the same room at both ends.
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { Island.shared.measured(widget, $0) }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
 private struct Sign: View {
     let name: String
-    var body: some View { Image(systemName: name).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.shared.accent).frame(width: 18) }
+    var body: some View { Image(systemName: name).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Theme.shared.accent) }
+}
+
+private struct AIRest: View {
+    let ai = AIUsage.shared, theme = Theme.shared
+    var body: some View {
+        HStack(spacing: 7) {
+            if let u = ai.claude.short.used {
+                Rings(outer: ai.claude.week.used, inner: u, line: 2.6).frame(width: 19, height: 19)
+                Text("\(Int((u * 100).rounded()))%")
+            } else {
+                Sign(name: "sparkle")
+                Text(ai.claude.short.tokens > 0 ? AIView.short(ai.claude.short.tokens) : "Claude")
+            }
+            if let c = ai.codex.short.used ?? ai.codex.week.used {
+                Rings(outer: ai.codex.week.used, inner: c, line: 2.6).frame(width: 19, height: 19).padding(.leading, 5)
+                Text("\(Int((c * 100).rounded()))%")
+            }
+        }
+    }
+}
+
+private struct ScreenRest: View {
+    let time = ScreenTime.shared
+    var body: some View {
+        HStack(spacing: 8) {
+            if time.top.isEmpty { Sign(name: "hourglass") } else { HStack(spacing: -6) { ForEach(time.top.prefix(3), id: \.path) { FileIcon(path: $0.path).frame(width: 20, height: 20) } } }
+            Text(ScreenTime.words(time.today))
+        }
+    }
+}
+
+private struct PortsRest: View {
+    let ports = Ports.shared
+    var body: some View {
+        HStack(spacing: 7) {
+            Circle().fill(ports.servers.isEmpty ? .white.opacity(0.3) : .green).frame(width: 7, height: 7)
+            if let s = ports.servers.first {
+                Text(":\(String(s.port))")
+                if ports.servers.count > 1 { Text("+\(ports.servers.count - 1)").foregroundStyle(.white.opacity(0.5)) }
+            } else { Text("No servers").foregroundStyle(.white.opacity(0.55)) }
+        }
+    }
+}
+
+private struct PickerRest: View {
+    let swatches = Swatches.shared
+    var body: some View {
+        HStack(spacing: 8) {
+            if let s = swatches.now {
+                Circle().fill(s.color).frame(width: 15, height: 15).overlay { Circle().strokeBorder(.white.opacity(0.3), lineWidth: 1) }
+                Text(s.hex)
+            } else { Sign(name: "eyedropper.halffull"); Text("Pick a colour") }
+        }
+    }
 }
 
 private struct MemoryRest: View {
     let vitals = Vitals.shared
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 7) {
             Sign(name: "memorychip.fill")
-            Text("\(Int((vitals.restingMemory * 100).rounded()))%").frame(width: 33, alignment: .leading)
+            Text("\(Int((vitals.restingMemory * 100).rounded()))%")
             Capsule().fill(.white.opacity(0.16)).frame(width: 30, height: 5).overlay(alignment: .leading) { Capsule().fill(vitals.restingMemory > 0.9 ? .orange : Theme.shared.accent).frame(width: 30 * vitals.restingMemory) }
         }
         .watchingVitals(close: false)
@@ -62,9 +122,9 @@ private struct MemoryRest: View {
 private struct ProcessorRest: View {
     let vitals = Vitals.shared
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 7) {
             Sign(name: "cpu.fill")
-            Text("\(Int((vitals.restingCPU * 100).rounded()))%").frame(width: 33, alignment: .leading)
+            Text("\(Int((vitals.restingCPU * 100).rounded()))%").frame(width: 32, alignment: .leading)
             Sparkline(values: Array(vitals.cpuHistory.suffix(12)), color: Theme.shared.accent, top: 1).frame(width: 30, height: 16)
         }
         .watchingVitals(close: false)
@@ -73,7 +133,7 @@ private struct ProcessorRest: View {
 private struct NetworkRest: View {
     let vitals = Vitals.shared
     var body: some View {
-        HStack(spacing: 6) { Sign(name: "arrow.down"); Text(Vitals.rate(vitals.down)).frame(width: 72, alignment: .leading) }.watchingVitals(close: false)
+        HStack(spacing: 6) { Sign(name: "arrow.down"); Text(Vitals.rate(vitals.down)).frame(width: 68, alignment: .leading) }.watchingVitals(close: false)
     }
 }
 
@@ -98,23 +158,21 @@ private struct GitHubRest: View {
 private struct WorldRest: View {
     var body: some View {
         let id = Prefs.shared.zones.first ?? "Europe/London"
-        HStack(spacing: 6) {
+        HStack(spacing: 7) {
             Sign(name: "globe.europe.africa.fill")
-            Text(WorldView.city(id)).foregroundStyle(.white.opacity(0.55)).truncationMode(.tail)
-            TimelineView(.everyMinute) { Text(WorldView.time($0.date, id)).fixedSize() }
+            Text(WorldView.city(id)).foregroundStyle(.white.opacity(0.55))
+            TimelineView(.everyMinute) { Text(WorldView.time($0.date, id)) }
         }
-        .padding(.horizontal, 12)
     }
 }
 
 private struct NextRest: View {
     let agenda = Agenda.shared
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 7) {
             Sign(name: "calendar")
-            if let e = agenda.next { Text(e.title); Text(e.start, format: .dateTime.hour().minute()).foregroundStyle(.white.opacity(0.5)).fixedSize() } else { Text("All clear").foregroundStyle(.white.opacity(0.6)) }
+            if let e = agenda.next { Glide1(strong: e.title, limit: 130); Text(e.start, format: .dateTime.hour().minute()).foregroundStyle(.white.opacity(0.5)) } else { Text("All clear").foregroundStyle(.white.opacity(0.6)) }
         }
-        .padding(.horizontal, 12)
     }
 }
 
@@ -124,20 +182,19 @@ private struct StatusRest: View {
         HStack(spacing: 11) {
             if island.resting != .clock { Clock(size: 13).transition(.materialise) }
             if let r = weather.report {
-                HStack(spacing: 4) {
+                HStack(spacing: 5) {
                     Image(systemName: Weather.symbol(r.code, day: r.isDay)).symbolRenderingMode(.multicolor).font(.system(size: 13))
-                    Text("\(r.temperature)°")
+                    Text("\(r.temperature)°").fixedSize()
                 }
             }
-            Image(systemName: system.wifi ? "wifi" : "wifi.slash").font(.system(size: 12.5)).opacity(system.wifi ? 1 : 0.5)
+            Image(systemName: system.wifi ? "wifi" : "wifi.slash").font(.system(size: 12.5, weight: .semibold)).opacity(system.wifi ? 1 : 0.5)
             if let b = system.battery {
                 HStack(spacing: 5) {
-                    Text("\(b)")
+                    Text("\(b)").fixedSize()
                     BatteryShape(level: Double(b) / 100, charging: system.charging)
                 }
             }
         }
-        .animation(Motion.settle, value: island.resting)
     }
 }
 
@@ -161,16 +218,8 @@ struct Clock: View {
                 Text(t.date, format: .dateTime.weekday(.abbreviated).day()).foregroundStyle(.white.opacity(0.5))
                 Text(t.date, format: .dateTime.hour().minute()).foregroundStyle(.white.opacity(0.96))
             }
-            .font(.system(size: size, weight: .semibold, design: .rounded)).monospacedDigit().fixedSize()
+            .font(.fig(size)).monospacedDigit().fixedSize()
         }
-    }
-}
-
-private struct ArtRest: View {
-    let theme = Theme.shared
-    var body: some View {
-        Group { if let p = theme.picture { Image(nsImage: p).resizable().interpolation(.high).aspectRatio(contentMode: .fill) } else { theme.accent.opacity(0.4) } }
-            .frame(width: Island.shared.barHeight + 12, height: Island.shared.barHeight - 12).clipShape(.capsule).overlay { Capsule().strokeBorder(.white.opacity(0.16), lineWidth: 1) }
     }
 }
 
@@ -189,16 +238,15 @@ private struct PillRest: View {
                 .transition(.materialise)
             case .song:
                 HStack(spacing: 10) {
-                    Artwork(size: island.barHeight - 16, radius: 8)
+                    Artwork(size: island.barHeight - 14, radius: 9)
                     ZStack(alignment: .leading) {
-                        if let l = island.lyric { Text(l).id(l).transition(.materialise) } else {
-                            (Text(media.track?.title ?? "") + Text("  " + (media.track?.artist ?? "")).foregroundStyle(.white.opacity(0.5)))
+                        if let l = island.lyric { Glide1(strong: l, size: 13.5, limit: 230, moves: false).id(l).transition(.materialise) } else {
+                            Glide1(strong: media.track?.title ?? "", soft: media.track?.artist ?? "", size: 13.5, limit: 190)
                         }
                     }
-                    Spacer(minLength: 4)
                     Spectrum(color: media.tint ?? theme.accent, playing: true).frame(width: 18, height: 14)
                 }
-                .padding(.leading, 9).padding(.trailing, 16).transition(.materialise)
+                .padding(.leading, -8).transition(.materialise)
             }
         }
         .animation(Motion.settle, value: island.resting)
@@ -236,13 +284,12 @@ struct NoticeView: View {
         let words = Self.text(notice)
         HStack(spacing: 10) {
             icon.frame(width: 28, height: 28)
-            Text(words[0]).font(.system(size: 13, weight: .semibold)).lineLimit(1)
-            Text(words[1]).font(.system(size: 13)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+            Glide1(strong: words[0], soft: words[1])
             Spacer(minLength: 0)
             trailing
         }
         .padding(.leading, 9).padding(.trailing, 16)
-        .frame(height: Island.shared.barHeight)
+        .frame(maxHeight: .infinity)
     }
 
     @ViewBuilder private var icon: some View {

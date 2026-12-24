@@ -80,7 +80,6 @@ import SwiftUI
         guard !Demo.isOn else { return }
         guard let pid = i.pid, let app = NSRunningApplication(processIdentifier: pid) else { launch(i); return }
         let hasWindow = Room.windows().contains { $0.pid == pid }
-        if app.isActive, hasWindow { app.hide(); return }
         if app.isHidden { app.unhide(); app.activate(); return }
         // With nothing on screen, opening it again is what brings back a minimised window or makes a new one.
         if hasWindow { app.activate() } else { open(i) }

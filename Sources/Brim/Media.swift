@@ -171,7 +171,7 @@ struct Track: Equatable {
     }
 
     func demo() {
-        track = Track(title: "Clair de lune", artist: "Claude Debussy", album: "Suite bergamasque", duration: 302, app: nil)
+        track = Track(title: Demo.value("--title") ?? "Clair de lune", artist: "Claude Debussy", album: "Suite bergamasque", duration: 302, app: nil)
         elapsed = 84; stamp = .now; isPlaying = true
         if let url = Demo.wallpaper, let data = try? Data(contentsOf: url) {
             artwork = NSImage(contentsOf: url); tint = PaletteReader.read(data: data)?.accent

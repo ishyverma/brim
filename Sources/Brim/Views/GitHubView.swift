@@ -23,7 +23,7 @@ struct GitHubView: View {
                         }.buttonStyle(Press())
                     }
                 }
-                .font(.system(size: 13, weight: .semibold, design: .rounded)).frame(height: 38)
+                .font(.fig(13, .semibold)).frame(height: 38)
                 graph
             }
         }
@@ -33,8 +33,8 @@ struct GitHubView: View {
 
     private func figure(_ n: String, _ what: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 5) {
-            Text(n).font(.system(size: 25, weight: .semibold, design: .rounded)).monospacedDigit().tracking(-0.4)
-            Text(what).font(.system(size: 12.5, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.5))
+            Text(n).font(.fig(25, .semibold)).monospacedDigit().tracking(-0.4)
+            Text(what).font(.fig(12.5, .medium)).foregroundStyle(.white.opacity(0.5))
         }
         .fixedSize()
     }
@@ -61,7 +61,7 @@ struct GitHubView: View {
             ZStack(alignment: .topLeading) {
                 ForEach(months, id: \.week) { m in Text(m.name).fixedSize().offset(x: CGFloat(m.week) * step) }
             }
-            .font(.system(size: 11, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.45)).frame(height: 14, alignment: .topLeading)
+            .font(.fig(11, .medium)).foregroundStyle(.white.opacity(0.45)).frame(height: 14, alignment: .topLeading)
         }
     }
     private var months: [(week: Int, name: String)] {
@@ -75,14 +75,14 @@ struct GitHubView: View {
 
     private var ask: some View {
         VStack(spacing: 12) {
-            Text("Your contribution graph, on the bar").font(.system(size: 18, weight: .semibold, design: .rounded))
+            Text("Your contribution graph, on the bar").font(.fig(18, .semibold))
             HStack(spacing: 8) {
                 Field(text: $name, placeholder: "Your GitHub name", size: 14, editing: { Island.shared.typing = $0 }, submit: connect).padding(.horizontal, 14).frame(width: 230, height: 38).card(13)
-                Button(action: connect) { Text(hub.reading ? "Looking…" : "Show it").font(.system(size: 13.5, weight: .semibold, design: .rounded)).foregroundStyle(.black.opacity(0.85)).frame(width: 92, height: 38).background(theme.accent, in: .rect(cornerRadius: 13, style: .continuous)) }
+                Button(action: connect) { Text(hub.reading ? "Looking…" : "Show it").font(.fig(13.5, .semibold)).foregroundStyle(.black.opacity(0.85)).frame(width: 92, height: 38).background(theme.accent, in: .rect(cornerRadius: 13, style: .continuous)) }
                     .buttonStyle(Press()).disabled(hub.reading)
             }
             Text(hub.trouble == .noSuchUser ? "GitHub knows no one by that name." : hub.trouble == .offline ? "GitHub did not answer. Try again in a moment." : "Only your public page is read. No password, no token.")
-                .font(.system(size: 12.5, weight: .medium, design: .rounded)).foregroundStyle(hub.trouble == .none ? .white.opacity(0.5) : .orange)
+                .font(.fig(12.5, .medium)).foregroundStyle(hub.trouble == .none ? .white.opacity(0.5) : .orange)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -122,9 +122,9 @@ struct WorldView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(ahead == 0 ? "World clock" : "In \(ahead.formatted(.number.precision(.fractionLength(0...1)))) hours").font(.system(size: 18, weight: .semibold, design: .rounded)).monospacedDigit()
+                Text(ahead == 0 ? "World clock" : "In \(ahead.formatted(.number.precision(.fractionLength(0...1)))) hours").font(.fig(18, .semibold)).monospacedDigit()
                 Spacer()
-                if ahead != 0 { Button { withAnimation(Motion.settle) { ahead = 0 } } label: { Text("Now").font(.system(size: 12.5, weight: .semibold, design: .rounded)).padding(.horizontal, 12).frame(height: 27).background(.white.opacity(0.1), in: .capsule) }.buttonStyle(Press()).transition(.opacity) }
+                if ahead != 0 { Button { withAnimation(Motion.settle) { ahead = 0 } } label: { Text("Now").font(.fig(12.5, .semibold)).padding(.horizontal, 12).frame(height: 27).background(.white.opacity(0.1), in: .capsule) }.buttonStyle(Press()).transition(.opacity) }
             }
             .frame(height: 28)
             TimelineView(.everyMinute) { t in
@@ -137,7 +137,7 @@ struct WorldView: View {
             FatSlider(symbol: "clock.arrow.circlepath", label: "Hours ahead", value: ahead / 24, color: theme.accent, change: { ahead = ($0 * 48).rounded() / 2 }, showsValue: false).frame(height: 38)
             HStack {
                 Field(text: $entry, placeholder: "Add a city", editing: { Island.shared.typing = $0 }, submit: { if let f = found, !prefs.zones.contains(f) { withAnimation(Motion.settle) { prefs.zones = Array(([f] + prefs.zones).prefix(4)) }; entry = "" } })
-                if let f = found { Text(Self.city(f) + " ↩").font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(theme.accent) }
+                if let f = found { Text(Self.city(f) + " ↩").font(.fig(12, .medium)).foregroundStyle(theme.accent) }
             }
             .padding(.horizontal, 13).frame(height: 36).card(12)
         }
@@ -156,12 +156,12 @@ struct WorldView: View {
             HStack(spacing: 11) {
                 Image(systemName: dark ? "moon.fill" : "sun.max.fill").font(.system(size: 13)).foregroundStyle(dark ? .white.opacity(0.45) : .yellow).frame(width: 18)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(WorldView.city(id)).font(.system(size: 14, weight: .semibold, design: .rounded))
-                    Text(detail).font(.system(size: 11.5, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.48))
+                    Text(WorldView.city(id)).font(.fig(14, .semibold))
+                    Text(detail).font(.fig(11.5, .medium)).foregroundStyle(.white.opacity(0.48))
                 }
                 Spacer()
                 if over, Prefs.shared.zones.count > 1 { Button { withAnimation(Motion.settle) { Prefs.shared.zones.removeAll { $0 == id } } } label: { Image(systemName: "minus.circle.fill").foregroundStyle(.white.opacity(0.5)) }.buttonStyle(Press()).accessibilityLabel("Remove \(WorldView.city(id))") }
-                Text(time).font(.system(size: 17, weight: .semibold, design: .rounded)).monospacedDigit()
+                Text(time).font(.fig(17, .semibold)).monospacedDigit()
             }
             .lineLimit(1).padding(.horizontal, 12).frame(height: 42).card(13, fill: 0.06)
             .onHover { over = $0 }.transition(.materialise)

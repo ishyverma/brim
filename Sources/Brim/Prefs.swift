@@ -18,8 +18,8 @@ typealias Local = SwiftUI.State
         case small, medium, large
         var id: String { rawValue }
         var name: String { rawValue.capitalized }
-        var bar: CGFloat { switch self { case .small: 40; case .medium: 48; case .large: 58 } }
-        var icon: CGFloat { switch self { case .small: 27; case .medium: 34; case .large: 43 } }
+        var bar: CGFloat { switch self { case .small: 38; case .medium: 44; case .large: 54 } }
+        var icon: CGFloat { switch self { case .small: 26; case .medium: 31; case .large: 40 } }
     }
 
     var welcomed: Bool { didSet { save(welcomed, forKey: "welcomedToBar") } }
@@ -39,7 +39,7 @@ typealias Local = SwiftUI.State
     var github: String { didSet { save(github, forKey: "github") } }
     var zones: [String] { didSet { save(zones, forKey: "zones") } }
 
-    static let defaultRow: [Widget] = [.memory, .processor, .status, .pill, .apps, .art, .github]
+    static let defaultRow: [Widget] = [.ai, .status, .pill, .apps, .github, .screen]
 
     private init() {
         d.register(defaults: ["opensOnHover": true, "replacesDock": true, "magnifies": true, "badges": true])
@@ -62,6 +62,9 @@ typealias Local = SwiftUI.State
         zones = d.stringArray(forKey: "zones") ?? ["Europe/London", "America/New_York", "Asia/Tokyo"]
         if let r = Demo.value("--row") { row = r.split(separator: ",").compactMap { Widget(rawValue: String($0)) } }
     }
+
+    /// Which way colours are copied.
+    var format = Swatches.Format(rawValue: UserDefaults.standard.string(forKey: "format") ?? "") ?? .hex { didSet { save(format.rawValue, forKey: "format") } }
 
     func toggle(_ w: Widget) {
         if let i = row.firstIndex(of: w) { if w != .pill, w != .apps { row.remove(at: i) } } else { row.append(w) }

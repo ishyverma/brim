@@ -35,15 +35,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Island.shared.connect()
         System.shared.refresh()
         HotKey.install()
+        MenuBarItem.shared.show()
         if Prefs.shared.replacesDock { Panel.shared.applyDock() } else { SystemDock.restore() }
         Room.shared.start()
         GitHub.shared.refresh()
+        AIUsage.shared.refresh()
+        ScreenTime.shared.start()
+        Ports.shared.start()
         if !Prefs.shared.welcomed {
             Task { try? await Task.sleep(for: .seconds(0.8)); Island.shared.show(.welcome) }
         }
     }
 
-    func applicationWillTerminate(_: Notification) { if !Demo.isOn { SystemDock.restore() } }
+    func applicationWillTerminate(_: Notification) { if !Demo.isOn { ScreenTime.shared.save(); SystemDock.restore() } }
 
     /// Opening Brim again, from Finder or search, brings up its settings.
     func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows _: Bool) -> Bool {
@@ -115,7 +119,7 @@ enum Demo {
         for round in 1...2 {
             print("-- round \(round) \(CACurrentMediaTime())")
             time("open") { island.open(.today) }; await rest(0.8)
-            for t in [Tab.shelf, .settings, .controls, .vitals, .paintings, .github, .today] { time("tab " + t.rawValue) { island.open(t) }; await rest(0.5) }
+            for t in [Tab.shelf, .settings, .controls, .ai, .screen, .github, .today] { time("tab " + t.rawValue) { island.open(t) }; await rest(0.5) }
             // Changed its mind halfway: the shape has to turn round without a jump.
             time("close") { island.close() }; await rest(0.12); time("reopen") { island.open(.today) }; await rest(0.12); time("close again") { island.close() }; await rest(0.6)
             time("search") { island.toggleSearch() }; await rest(0.4)
@@ -146,6 +150,7 @@ enum Demo {
 
     static func run() {
         Weather.shared.demo(); Agenda.shared.demo(); Todos.shared.demo(); Shelf.shared.demo()
+        AIUsage.shared.demo(); ScreenTime.shared.demo(); Ports.shared.demo(); Swatches.shared.demo()
         if !arguments.contains("--no-github") { GitHub.shared.demo() }
         let island = Island.shared
         if arguments.contains("--music") || surface == "music" { Media.shared.demo() }
@@ -165,6 +170,13 @@ enum Demo {
             case "song": Media.shared.demo(); island.announce(.song)
             case "power": island.announce(.power(charging: true, level: 66))
             case "allowed": print("accessibility", AXIsProcessTrusted(), "screen recording", CGPreflightScreenCaptureAccess()); fflush(stdout); NSApp.terminate(nil)
+            case "usage":
+                // The real figures, to compare with what the tools say themselves.
+                let r = AIUsage.Reader(); var t = ContinuousClock.now
+                let (c, x) = await r.read(); print("first read", t.duration(to: .now)); t = .now
+                _ = await r.read(); print("second read", t.duration(to: .now))
+                print("claude 5h", c.short.used as Any, "resets", c.short.resets as Any, "tokens", c.short.tokens, "\nweek tokens", c.week.tokens, "days", c.days.map { Int($0) }, c.model)
+                print("codex", x.short, x.week, x.seen as Any); fflush(stdout); NSApp.terminate(nil)
             case "tour": await tour()
             case "check": await check()
             case "front":

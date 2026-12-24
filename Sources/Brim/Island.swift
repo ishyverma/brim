@@ -4,54 +4,63 @@ import SwiftUI
 
 /// What can sit on the bar.
 enum Widget: String, CaseIterable, Identifiable {
-    case pill, apps, status, memory, processor, network, github, art, world, next
+    case pill, apps, status, ai, github, screen, ports, picker, memory, processor, network, world, next
     var id: String { rawValue }
     var name: String {
         switch self {
         case .pill: "The pill"; case .apps: "Apps"; case .status: "Status"; case .memory: "Memory"; case .processor: "Processor"
-        case .network: "Network"; case .github: "GitHub"; case .art: "Wallpaper"; case .world: "World clock"; case .next: "Next event"
+        case .network: "Network"; case .github: "GitHub"; case .world: "World clock"; case .next: "Next event"
+        case .ai: "AI limits"; case .screen: "Screen time"; case .ports: "Localhost"; case .picker: "Colour picker"
         }
     }
     var symbol: String {
         switch self {
-        case .pill: "capsule.fill"; case .apps: "square.grid.2x2.fill"; case .status: "wifi"; case .memory: "memorychip.fill"; case .processor: "cpu.fill"
-        case .network: "arrow.up.arrow.down"; case .github: "square.grid.4x3.fill"; case .art: "photo.artframe"; case .world: "globe.europe.africa.fill"; case .next: "calendar"
+        case .pill: "capsule.fill"; case .apps: "square.grid.2x2.fill"; case .status: "cloud.sun.fill"; case .memory: "memorychip.fill"; case .processor: "cpu.fill"
+        case .network: "arrow.up.arrow.down"; case .github: "square.grid.4x3.fill"; case .world: "globe.europe.africa.fill"; case .next: "calendar"
+        case .ai: "sparkle"; case .screen: "hourglass"; case .ports: "network"; case .picker: "eyedropper.halffull"
         }
     }
     /// What it unfolds into.
     var tab: Tab? {
         switch self {
         case .pill, .next: .today; case .apps: nil; case .status: .controls; case .memory, .processor, .network: .vitals
-        case .github: .github; case .art: .paintings; case .world: .world
+        case .github: .github; case .world: .world; case .ai: .ai; case .screen: .screen; case .ports: .ports; case .picker: .colours
         }
     }
-    /// Who steps off first when the screen is too narrow for everyone.
-    static let shyest: [Widget] = [.world, .network, .next, .processor, .memory, .art, .github, .status]
 }
 
 enum Tab: String, CaseIterable, Identifiable {
-    case today, tasks, shelf, settings, controls, vitals, paintings, github, world
+    case today, tasks, shelf, settings, controls, vitals, github, world, ai, screen, ports, colours
     var id: String { rawValue }
+    /// The day and the pages behind it. They open in the right-hand corner; the others hang from the island they belong to.
+    var isPage: Bool { switch self { case .today, .tasks, .shelf, .settings: true; default: false } }
     var symbol: String {
         switch self {
         case .today: "sun.horizon.fill"; case .tasks: "checklist"; case .shelf: "tray.full.fill"; case .controls: "slider.horizontal.3"; case .vitals: "cpu"
-        case .paintings: "photo.artframe"; case .settings: "gearshape.fill"; case .github: "square.grid.4x3.fill"; case .world: "globe.europe.africa.fill"
+        case .settings: "gearshape.fill"; case .github: "square.grid.4x3.fill"; case .world: "globe.europe.africa.fill"
+        case .ai: "sparkle"; case .screen: "hourglass"; case .ports: "network"; case .colours: "eyedropper.halffull"
         }
     }
     var name: String {
-        switch self { case .vitals: "This Mac"; case .tasks: "To do"; case .github: "GitHub"; case .world: "World clock"; default: rawValue.capitalized }
+        switch self {
+        case .vitals: "This Mac"; case .tasks: "To do"; case .github: "GitHub"; case .world: "World clock"; case .ai: "AI limits"; case .screen: "Screen time"
+        case .ports: "Localhost"; case .colours: "Colours"; default: rawValue.capitalized
+        }
     }
     var size: CGSize {
         switch self {
-        case .today: CGSize(width: 408, height: 678)
-        case .tasks: CGSize(width: 408, height: 420)
-        case .shelf: CGSize(width: 408, height: 316)
+        case .today: CGSize(width: 400, height: 672)
+        case .tasks: CGSize(width: 400, height: 420)
+        case .shelf: CGSize(width: 400, height: 316)
         case .settings: CGSize(width: 440, height: 620)
-        case .controls: CGSize(width: 380, height: 372)
-        case .vitals: CGSize(width: 548, height: 234)
-        case .paintings: CGSize(width: 676, height: 366)
-        case .github: CGSize(width: 648, height: 206)
-        case .world: CGSize(width: 340, height: 356)
+        case .controls: CGSize(width: 364, height: 368)
+        case .vitals: CGSize(width: 520, height: 234)
+        case .github: CGSize(width: 648, height: 204)
+        case .world: CGSize(width: 332, height: 352)
+        case .ai: CGSize(width: 416, height: 424)
+        case .screen: CGSize(width: 364, height: 412)
+        case .ports: CGSize(width: 372, height: 292)
+        case .colours: CGSize(width: 348, height: 352)
         }
     }
 }
@@ -80,6 +89,8 @@ enum Face: Hashable { case tab(Tab), notice, search, switcher, drop, welcome }
     /// The panel's canvas, and how far the bar floats from its edge.
     private(set) var canvas = CGSize(width: 1512, height: 760)
     private(set) var margin: CGFloat = 8
+    /// How wide each island's content really is. The island is that and the same padding at both ends.
+    private(set) var natural: [Widget: CGFloat] = [:]
     /// Clicked open, so it stays until dismissed.
     private(set) var pinned = false
     var typing = false
@@ -89,15 +100,24 @@ enum Face: Hashable { case tab(Tab), notice, search, switcher, drop, welcome }
     /// Where every island is at rest, and where it is now. Measured from the bottom left. Worked out once per change.
     @ObservationIgnored private(set) var homes: [Widget: CGRect] = [:]
     @ObservationIgnored private(set) var frames: [Widget: CGRect] = [:]
-    @ObservationIgnored private(set) var pitch: CGFloat = 42
+    /// The card that is open: the island that opened it, and the one it grows out of.
+    @ObservationIgnored private(set) var card: (from: Widget, root: Widget, tab: Tab, frame: CGRect)?
+    @ObservationIgnored private(set) var pitch: CGFloat = 40
+    /// Islands run past the screen's edge, and fade there.
+    @ObservationIgnored private(set) var overflows = false
+    /// How far a row that is too long has been scrolled.
+    @ObservationIgnored private var scroll: CGFloat?
+    @ObservationIgnored private var scrollRoom: CGFloat = 0
 
     @ObservationIgnored private var hover: Task<Void, Never>?
     @ObservationIgnored private var hovered: Widget?
     @ObservationIgnored private var leaving: Task<Void, Never>?
     @ObservationIgnored private var dismissing: Task<Void, Never>?
     @ObservationIgnored private var announced: Set<String> = []
+    /// The island that was clicked, when several open the same thing.
+    @ObservationIgnored private var opener: Widget?
 
-    static let gap: CGFloat = 8
+    static let gap: CGFloat = 10, padding: CGFloat = 15
     var barHeight: CGFloat { Prefs.shared.size.bar }
 
     // MARK: Size
@@ -107,51 +127,35 @@ enum Face: Hashable { case tab(Tab), notice, search, switcher, drop, welcome }
     var resting: Resting { Countdown.shared.run != nil ? .timer : Media.shared.track != nil && Media.shared.isPlaying ? .song : .clock }
     var lyric: String? { Prefs.shared.lyrics && Media.shared.isPlaying ? Media.shared.line : nil }
 
+    func measured(_ w: Widget, _ width: CGFloat) {
+        let x = width.rounded(.up)
+        if x > 4, natural[w] != x { natural[w] = x }
+    }
     private func restWidth(_ w: Widget) -> CGFloat {
         switch w {
-        case .pill:
-            switch resting {
-            case .clock: return 192
-            case .timer: return 172
-            case .song:
-                let t = Media.shared.track
-                return max(208, min(lyric.map { Self.width(of: $0, 13) + 100 } ?? Self.width(of: (t?.title ?? "") + "  " + (t?.artist ?? ""), 13) + 108, 320))
-            }
-        case .apps: return CGFloat(AppBar.shared.items.count + 2) * pitch + 14
-        case .status: return 28 + (resting == .clock ? 0 : 116) + (Weather.shared.report == nil ? 0 : 56) + 24 + (System.shared.battery == nil ? 0 : 68)
-        case .memory: return 126
-        case .processor: return 124
-        case .network: return 126
-        case .github: return 150
-        case .art: return barHeight + 24
-        case .world: return 164
-        case .next: return Agenda.shared.next.map { min(220, Self.width(of: $0.title, 13) + 104) } ?? 128
+        case .apps: CGFloat(AppBar.shared.items.count + 2) * pitch + 12
+        case .pill: max(150, (natural[w] ?? 130) + 2 * Self.padding + 6)
+        default: (natural[w] ?? 90) + 2 * Self.padding
         }
     }
 
-    /// Which island opens, what fills it and how big it gets.
-    private var open: (widget: Widget, face: Face, size: CGSize)? {
+    /// What the pill itself opens into, if anything.
+    private var pillOpen: (face: Face, size: CGSize)? {
         switch surface {
-        case .rest: return nil
-        case .notice(let n): return (.pill, .notice, CGSize(width: max(208, min(Self.width(of: NoticeView.text(n).joined(separator: "  "), 13) + 116, 520)), height: barHeight))
-        case .panel(let t):
-            // From its own island if that is on the bar, and from the pill if not.
-            let from = [opener].compactMap { $0 } + [.pill, .status, .github, .art, .world, .processor, .memory, .network]
-            let home = from.first { $0.tab == t && homes[$0] != nil } ?? .pill
-            return (home, .tab(t), CGSize(width: t.size.width, height: min(t.size.height, canvas.height - margin - 40)))
-        case .search: return (.pill, .search, CGSize(width: SearchView.width, height: Search.shared.height))
-        case .switcher: return (.pill, .switcher, Switcher.shared.size)
-        case .drop: return (.pill, .drop, CGSize(width: 400, height: 150))
-        case .welcome: return (.pill, .welcome, CGSize(width: 460, height: 420))
+        case .rest: nil
+        case .notice(let n): (.notice, CGSize(width: max(200, min(Self.width(of: NoticeView.text(n).joined(separator: "  "), 13) + 108, 420)), height: barHeight + 4))
+        case .panel: nil
+        case .search: (.search, CGSize(width: SearchView.width, height: Search.shared.height))
+        case .switcher: (.switcher, Switcher.shared.size)
+        case .drop: (.drop, CGSize(width: 340, height: 104))
+        case .welcome: (.welcome, CGSize(width: 440, height: 412))
         }
     }
-    /// The island that was clicked, when several open the same thing.
-    @ObservationIgnored private var opener: Widget?
+    func fitted(_ t: Tab) -> CGSize { CGSize(width: t.size.width, height: min(t.size.height, canvas.height - margin - barHeight - Self.gap - 24)) }
 
     /// Everything the layout depends on, for `Bar` to keep an eye on.
     func watch() {
-        _ = (surface, canvas, margin, Prefs.shared.row, Prefs.shared.size, Prefs.shared.atTop, Room.shared.tucked, Search.shared.height, Switcher.shared.size, AppBar.shared.items.count)
-        for w in Prefs.shared.row { _ = restWidth(w) }
+        _ = (surface, canvas, margin, natural, Prefs.shared.row, Prefs.shared.size, Prefs.shared.atTop, Room.shared.tucked, Search.shared.height, Switcher.shared.size, AppBar.shared.items.count)
     }
 
     func arrange() {
@@ -160,56 +164,75 @@ enum Face: Hashable { case tab(Tab), notice, search, switcher, drop, welcome }
         if let c = carried, let from = row.firstIndex(of: c.widget) {
             // The one in the hand takes the place it is over.
             row.remove(at: from)
-            let others = row.filter { homes[$0] != nil }
-            let to = others.first { homes[$0]!.midX > c.x }.flatMap { row.firstIndex(of: $0) } ?? row.count
+            let to = row.first { (homes[$0]?.midX ?? -.infinity) > c.x }.flatMap { row.firstIndex(of: $0) } ?? row.count
             row.insert(c.widget, at: to)
             if row != prefs.row { prefs.row = row }
         }
-        pitch = prefs.size.icon + 9
+        // Many apps move closer together before the row runs out of screen.
         func total() -> CGFloat { row.reduce(CGFloat(row.count - 1) * Self.gap) { $0 + restWidth($1) } }
-        let tightest = prefs.size.icon + 3
-        for shy in [nil] + Widget.shyest.map(Optional.init) {
-            if let shy { row.removeAll { $0 == shy } }
-            pitch = prefs.size.icon + 9
-            let over = total() - room
-            if over <= 0 { break }
-            pitch = max(tightest, pitch - over / CGFloat(AppBar.shared.items.count + 2))
-            if total() <= room { break }
-        }
-        let height = barHeight, tuck = Room.shared.tucked
-        func y(_ h: CGFloat) -> CGFloat { prefs.atTop ? canvas.height - margin - h : margin }
+        pitch = prefs.size.icon + 9
+        let over = total() - room
+        if over > 0 { pitch = max(prefs.size.icon + 5, pitch - over / CGFloat(AppBar.shared.items.count + 2)) }
 
-        // The pill has the middle of the screen for as long as both sides fit.
-        let widths = row.map(restWidth), at = row.firstIndex(of: .pill) ?? 0
-        var x = canvas.width / 2 - widths[at] / 2 - widths[..<at].reduce(0) { $0 + $1 + Self.gap }
-        x = max(Self.gap, min(x, canvas.width - Self.gap - total()))
+        let h = barHeight, tuck = Room.shared.tucked
+        /// The pill stands a little taller than the rest.
+        func rect(_ w: Widget, _ x: CGFloat, _ width: CGFloat) -> CGRect {
+            let g: CGFloat = w == .pill ? 4 : 0
+            return CGRect(x: x.rounded(), y: (prefs.atTop ? canvas.height - margin - h : margin) - g / 2, width: width.rounded(), height: h + g)
+        }
+        // With islands on both sides the pill has the middle of the screen, for as long as they fit. Moved to an end, it
+        // is one of the row, and the row has the middle. A row that is too long scrolls.
+        let widths = row.map(restWidth), at = row.firstIndex(of: .pill) ?? 0, long = total()
+        let before = widths[..<at].reduce(0) { $0 + $1 + Self.gap }
+        var x = at == 0 || at == row.count - 1 ? (canvas.width - long) / 2 : canvas.width / 2 - widths[at] / 2 - before
+        scrollRoom = max(0, long - room)
+        if scrollRoom > 0 {
+            let s = min(scrollRoom + 40, max(-40, scroll ?? min(scrollRoom, max(0, Self.gap - x))))
+            scroll = s
+            x = Self.gap - s
+        } else { scroll = nil; x = max(Self.gap, min(x, canvas.width - Self.gap - long)) }
         homes = [:]
-        for (w, width) in zip(row, widths) { homes[w] = CGRect(x: x.rounded(), y: y(height), width: width, height: height); x += width + Self.gap }
+        for (w, width) in zip(row, widths) { homes[w] = rect(w, x, width); x += width + Self.gap }
         frames = homes
 
-        if let o = open, let home = homes[o.widget], let i = row.firstIndex(of: o.widget) {
-            // The open one takes the room it needs, and its neighbours move over only as far as they have to.
-            let left = min(max(home.midX - o.size.width / 2, 10), canvas.width - 10 - o.size.width).rounded()
-            frames[o.widget] = CGRect(x: left, y: y(o.size.height), width: o.size.width, height: o.size.height)
+        card = nil
+        if let o = pillOpen, let home = homes[.pill] {
+            // The pill takes the room it needs, and its neighbours move over only as far as they have to.
+            let left = min(max(home.midX - o.size.width / 2, Self.gap), canvas.width - Self.gap - o.size.width).rounded()
+            frames[.pill] = CGRect(x: left, y: prefs.atTop ? home.maxY - o.size.height : home.minY, width: o.size.width, height: o.size.height)
             var edge = left - Self.gap
-            for w in row[..<i].reversed() { frames[w]!.origin.x = min(homes[w]!.minX, edge - homes[w]!.width); edge = frames[w]!.minX - Self.gap }
+            for w in row[..<at].reversed() { frames[w]!.origin.x = min(homes[w]!.minX, edge - homes[w]!.width); edge = frames[w]!.minX - Self.gap }
             edge = left + o.size.width + Self.gap
-            for w in row[(i + 1)...] { frames[w]!.origin.x = max(homes[w]!.minX, edge); edge = frames[w]!.maxX + Self.gap }
+            for w in row[(at + 1)...] { frames[w]!.origin.x = max(homes[w]!.minX, edge); edge = frames[w]!.maxX + Self.gap }
+        } else if case .panel(let t) = surface {
+            let from = ([opener].compactMap { $0 } + Widget.allCases).first { $0.tab == t && homes[$0] != nil } ?? .pill, home = homes[from]!, size = fitted(t)
+            // No island moves for a card. The day keeps to the corner, and comes up out of whichever island is nearest to it.
+            let left = (t.isPage ? canvas.width - Self.gap - size.width : min(max(home.midX - size.width / 2, Self.gap), canvas.width - Self.gap - size.width)).rounded()
+            let root = t.isPage ? homes.min { abs($0.value.midX - left - size.width / 2) < abs($1.value.midX - left - size.width / 2) }!.key : from
+            card = (from, root, t, CGRect(x: left, y: prefs.atTop ? home.minY - Self.gap - size.height : home.maxY + Self.gap, width: size.width, height: size.height))
         }
+        overflows = frames.values.contains { $0.minX < 2 || $0.maxX > canvas.width - 2 }
         if let c = carried, let f = frames[c.widget] { frames[c.widget]!.origin.x = c.x - f.width / 2 }
-        if tuck { for w in row where w != openWidget { frames[w]!.origin.y = prefs.atTop ? canvas.height + 16 : -height - 16 } }
+        if tuck { for w in row where !(w == .pill && pillOpen != nil) && w != card?.from && w != card?.root { frames[w]!.origin.y = prefs.atTop ? canvas.height + 20 : -h - 24 } }
     }
 
-    var openWidget: Widget? { open?.widget }
-    var openFace: Face? { open?.face }
+    /// Two fingers along a row that is too long. Past its end it gives a little, and comes back.
+    func scrolled(by d: CGFloat, ended: Bool) {
+        guard scrollRoom > 0, var s = scroll else { return }
+        if ended { s = min(scrollRoom, max(0, s)) } else { s -= s < 0 || s > scrollRoom ? d * 0.35 : d }
+        scroll = s
+        Bar.shared.apply(ended ? Motion.making : nil)
+    }
+
+    var openFace: Face? { pillOpen?.face }
     var isOpen: Bool { switch surface { case .rest, .notice: false; default: true } }
 
-    private static var measured: [String: CGFloat] = [:]
+    private static var known: [String: CGFloat] = [:]
     private static func width(of s: String, _ size: CGFloat) -> CGFloat {
-        if let w = measured[s] { return w }
-        if measured.count > 200 { measured = [:] }
-        let w = (s as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size, weight: .semibold)]).width.rounded(.up)
-        measured[s] = w
+        if let w = known[s] { return w }
+        if known.count > 200 { known = [:] }
+        let w = (s as NSString).size(withAttributes: [.font: NSFont.fig(size)]).width.rounded(.up)
+        known[s] = w
         return w
     }
 
@@ -223,7 +246,7 @@ enum Face: Hashable { case tab(Tab), notice, search, switcher, drop, welcome }
 
     func show(_ next: Surface, by glide: Glide? = nil) {
         guard next != surface else { return }
-        dismissing?.cancel(); leaving?.cancel(); hover?.cancel(); hovered = nil
+        dismissing?.cancel(); leaving?.cancel(); leaving = nil; hover?.cancel(); hovered = nil
         let quick = next == .search || next == .switcher || surface == .search || surface == .switcher
         surface = next
         if next == .rest { pinned = false; typing = false }
@@ -234,15 +257,17 @@ enum Face: Hashable { case tab(Tab), notice, search, switcher, drop, welcome }
     }
 
     func open(_ t: Tab, from w: Widget? = nil, pin: Bool = false) {
-        guard surface != .panel(t) else { if pin { pinned = true }; return }
+        guard surface != .panel(t) || (w != nil && w != card?.from) else { if pin { pinned = true }; return }
         let stay = pinned || pin
         opener = w
-        show(.panel(t))
+        if surface == .panel(t) { Bar.shared.apply(Motion.opening) } else { show(.panel(t)) }
         pinned = stay
         switch t {
         case .controls: System.shared.refresh()
         case .settings: Switcher.shared.checkPermissions()
         case .github: GitHub.shared.refresh()
+        case .ai: AIUsage.shared.refresh()
+        case .ports: Ports.shared.refresh()
         case .today: Weather.shared.refresh(); GitHub.shared.refresh()
         default: break
         }
@@ -258,18 +283,40 @@ enum Face: Hashable { case tab(Tab), notice, search, switcher, drop, welcome }
 
     // MARK: The pointer
 
-    /// Which island a point is on.
-    func widget(at p: CGPoint, margin m: CGFloat = 0) -> Widget? {
-        if let o = openWidget, let f = frames[o], f.insetBy(dx: -m, dy: -m).contains(p) { return o }
-        return frames.first { $0.value.contains(p) }?.key
+    /// Which island a point is on. The screen's edge belongs to the island above it, and half the gap to each
+    /// neighbour: a pointer thrown at the bottom of the screen always lands on something.
+    func widget(at p: CGPoint) -> Widget? {
+        if pillOpen != nil, let f = frames[.pill], f.contains(p) { return .pill }
+        let top = Prefs.shared.atTop
+        return frames.first { _, f in
+            let r = top ? CGRect(x: f.minX - Self.gap / 2, y: f.minY - 2, width: f.width + Self.gap, height: canvas.height - f.minY + 4) : CGRect(x: f.minX - Self.gap / 2, y: -2, width: f.width + Self.gap, height: f.maxY + 4)
+            return r.contains(p)
+        }?.key
+    }
+    /// On the open panel, or on the way between it and its island.
+    func isInside(_ p: CGPoint, margin m: CGFloat = 0) -> Bool {
+        if pillOpen != nil, let f = frames[.pill] { return f.insetBy(dx: -m, dy: -m).contains(p) }
+        guard let c = card, let f = frames[c.from] else { return false }
+        return c.frame.insetBy(dx: -m, dy: -max(m, Self.gap + 1)).contains(p) || f.insetBy(dx: -2, dy: -Self.gap).contains(p)
     }
 
-    func pointer(on w: Widget?) {
+    /// Between the island that opened a card and the card: the triangle a hand would cross, and the bar itself.
+    private func isOnTheWay(_ p: CGPoint) -> Bool {
+        guard let c = card, let f = frames[c.from] else { return false }
+        if p.y > f.minY - Self.gap, p.y < f.maxY + Self.gap, p.x > min(f.minX, c.frame.minX), p.x < max(f.maxX, c.frame.maxX) { return true }
+        let near = f.midX < c.frame.midX ? c.frame.minX : c.frame.maxX, path = CGMutablePath()
+        path.addLines(between: [CGPoint(x: f.midX, y: f.midY), CGPoint(x: near, y: c.frame.minY), CGPoint(x: near, y: c.frame.maxY)]); path.closeSubpath()
+        return path.contains(p)
+    }
+
+    func pointer(on w: Widget?, at p: CGPoint) {
         if isOpen {
-            if w == openWidget { leaving?.cancel(); leaving = nil; return }
+            if isInside(p, margin: 10) { leaving?.cancel(); leaving = nil; return }
             guard case .panel = surface, !pinned, !typing, leaving == nil else { return }
+            // On its way from the island to a card further off, the pointer gets the time to arrive.
+            let wait = isOnTheWay(p) ? 700 : 240
             leaving = Task {
-                try? await Task.sleep(for: .milliseconds(240))
+                try? await Task.sleep(for: .milliseconds(wait))
                 guard !Task.isCancelled else { return }
                 leaving = nil
                 show(.rest)
@@ -283,16 +330,20 @@ enum Face: Hashable { case tab(Tab), notice, search, switcher, drop, welcome }
         guard w == .pill, Prefs.shared.opensOnHover else { return }
         hover = Task {
             // Long enough that a pointer on its way somewhere else does not set it off.
-            try? await Task.sleep(for: .milliseconds(150))
+            try? await Task.sleep(for: .milliseconds(160))
             guard !Task.isCancelled, !Panel.shared.isPressed else { return }
             open(.today)
         }
     }
 
+    /// Like a menu: the same click that opened it closes it.
     func clicked(_ w: Widget) {
-        if w == openWidget, isOpen { pinned = true; return }
-        if let t = w.tab { open(t, from: w, pin: true) }
+        guard let t = w.tab else { return }
+        // Pointing opened it, so the first click only keeps it.
+        if case .panel(let now) = surface, now == t, card?.from == w, pinned { show(.rest); return }
+        open(t, from: w, pin: true)
     }
+    func keepOpen() { pinned = true }
     func clickedOutside() {
         switch surface {
         case .panel, .search, .drop: show(.rest)
@@ -336,6 +387,7 @@ enum Face: Hashable { case tab(Tab), notice, search, switcher, drop, welcome }
     private func lookAhead() {
         System.shared.refresh()
         if Prefs.shared.row.contains(.github) { GitHub.shared.refresh() }
+        if Prefs.shared.row.contains(.ai) { AIUsage.shared.refresh() }
         Weather.shared.refresh()
         guard let e = Agenda.shared.next else { return }
         let minutes = Int((e.start.timeIntervalSinceNow / 60).rounded(.up))

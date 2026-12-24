@@ -6,20 +6,33 @@ import SwiftUI
 /// Core Animation layer on a spring, so no frame of a movement waits for Brim.
 final class Bar: NSView {
     static let shared = Bar()
+    /// Everything but the card and the labels. It fades out where a row runs past the screen.
+    private let strip = NSView(), fade = CALayer(), edge = CAGradientLayer(), above = CALayer()
+    let goo = Goo()
     private var isles: [Widget: IsleView] = [:]
     private var faces: [Face: FaceView] = [:]
-    private let tip = TipView()
+    private lazy var card = CardView(body: goo.body("card"))
+    private lazy var tip = TipView(body: goo.body("tip"))
     private(set) var peek = PeekView()
     private var lit: Widget?
+    private var fading: Task<Void, Never>?
     var apps: AppsView { isles[.apps]!.apps! }
 
     private init() {
         super.init(frame: .zero)
         wantsLayer = true
-        for w in Widget.allCases { let i = IsleView(w); isles[w] = i; addSubview(i) }
+        strip.wantsLayer = true; strip.autoresizingMask = [.width, .height]
+        addSubview(strip)
+        strip.layer?.addSublayer(goo.layer)
+        goo.layer.zPosition = -1
+        for w in Widget.allCases { let i = IsleView(w, body: goo.body(w.rawValue)); isles[w] = i; strip.addSubview(i) }
+        strip.addSubview(card)
+        strip.addSubview(tip)
         addSubview(peek)
-        addSubview(tip)
         isles[.apps]!.apps!.tip = tip
+        edge.startPoint = CGPoint(x: 0, y: 0.5); edge.endPoint = CGPoint(x: 1, y: 0.5)
+        above.backgroundColor = .black
+        fade.addSublayer(edge); fade.addSublayer(above)
         setAccessibilityElement(false)
     }
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
@@ -28,34 +41,71 @@ final class Bar: NSView {
         paint(animated: false)
         apply(nil)
         followLayout(); followColours()
+        // Every island first learns how wide it is. Nobody needs to see that: the bar then arrives in one piece.
+        strip.alphaValue = 0
+        Task {
+            try? await Task.sleep(for: .milliseconds(700))
+            apply(nil)
+            isSettled = true
+            strip.alphaValue = 1
+            strip.layer?.fade(from: 0, over: 0.35)
+            Glide(response: 0.55, damping: 0.8).add("transform.translation.y", from: Prefs.shared.atTop ? 46 : -46, to: strip.layer)
+        }
     }
+    private var isSettled = false
 
     // MARK: Layout
 
     /// Moves everything to where it belongs now. Nothing here waits, measures text or lays out a panel twice.
-    func apply(_ glide: Glide?) {
-        let island = Island.shared
+    func apply(_ wanted: Glide?) {
+        let island = Island.shared, old = island.frames, glide = isSettled ? wanted : nil
         island.arrange()
         CATransaction.begin(); CATransaction.setDisableActions(true)
-        let open = island.openWidget, face = island.openFace, h = island.barHeight
-        let content = face.map(self.face)
+        goo.layer.frame = CGRect(origin: .zero, size: island.canvas)
+        let content = island.openFace.map(self.face)
         for (w, isle) in isles {
-            guard let f = island.frames[w], let home = island.homes[w] else { isle.leave(); continue }
-            let isOpen = w == open
-            // The one that is open covers its neighbours; the icons may rise over theirs.
-            isle.layer?.zPosition = isOpen ? 3 : w == island.carried?.widget ? 4 : w == .apps ? 2 : 1
-            let held = w == island.carried?.widget
-            isle.place(f, home: home, face: isOpen ? content : nil, height: h, glide: held ? nil : glide)
+            guard let f = island.frames[w], let home = island.homes[w] else {
+                isle.leave(into: nearest(to: isle.body, in: island.frames), glide)
+                continue
+            }
+            let isPill = w == .pill, held = w == island.carried?.widget
+            // The open pill covers its neighbours; the icons may rise over theirs.
+            isle.layer?.zPosition = isPill && content != nil ? 3 : held ? 4 : w == .apps ? 2 : 1
+            if !isle.here, let from = nearest(to: f, in: old) { isle.bud(from: from) }
+            isle.place(f, home: home, face: isPill ? content : nil, glide: held ? nil : glide)
         }
-        tip.layer?.zPosition = 10; peek.layer?.zPosition = 9
-        if open != nil || island.carried != nil { light(nil); apps.pointer(nil) }
+        if let c = island.card { card.show(face(.tab(c.tab)), at: c.frame, from: island.frames[c.root]!, glide) } else { card.hide(into: card.from.flatMap { island.frames[$0] }, glide) }
+        card.from = island.card?.root ?? card.from
+        card.layer?.zPosition = 5; tip.layer?.zPosition = 6
+        if island.isOpen || island.carried != nil { light(nil); apps.pointer(nil) }
+        fadeEdges(island.overflows)
         CATransaction.commit()
         Panel.shared.updateThrough()
+    }
+    private func nearest(to r: CGRect, in frames: [Widget: CGRect]) -> CGRect? { frames.values.min { abs($0.midX - r.midX) < abs($1.midX - r.midX) } }
+
+    /// Where the row runs past the screen it dissolves instead of being cut. Only the band the bar is in: a card above it is whole.
+    private func fadeEdges(_ on: Bool) {
+        fading?.cancel()
+        let size = Island.shared.canvas, band = Island.shared.barHeight + Island.shared.margin + 22, top = Prefs.shared.atTop
+        fade.frame = CGRect(origin: .zero, size: size)
+        edge.frame = CGRect(x: 0, y: top ? size.height - band : 0, width: size.width, height: band)
+        above.frame = CGRect(x: 0, y: top ? 0 : band, width: size.width, height: size.height - band)
+        let w = 72 / max(size.width, 1), solid = CGColor(gray: 0, alpha: 1)
+        edge.locations = [0, NSNumber(value: w * 0.45), NSNumber(value: w), NSNumber(value: 1 - w), NSNumber(value: 1 - w * 0.45), 1]
+        let colors = on ? [0, 0.4, 1, 1, 0.4, 0].map { CGColor(gray: 0, alpha: $0) } : [CGColor](repeating: solid, count: 6)
+        if on, strip.layer?.mask == nil { edge.colors = [CGColor](repeating: solid, count: 6); strip.layer?.mask = fade }
+        guard strip.layer?.mask != nil else { return }
+        let a = CABasicAnimation(keyPath: "colors"); a.fromValue = edge.presentation()?.colors ?? edge.colors; a.toValue = colors; a.duration = 0.25
+        edge.colors = colors
+        edge.add(a, forKey: "colors")
+        // A mask costs a pass over the whole strip, so it is there only while it does something.
+        if !on { fading = Task { try? await Task.sleep(for: .milliseconds(600)); if !Task.isCancelled { strip.layer?.mask = nil } } }
     }
 
     /// With only the pill to be seen, for when it visits a full-screen space.
     func alone(_ on: Bool) {
-        for (w, i) in isles where w != .pill { i.isHidden = on }
+        for (w, i) in isles where w != .pill { i.isHidden = on; i.blob.opacity = on ? 0 : 1 }
     }
 
     private func followLayout() {
@@ -68,10 +118,10 @@ final class Bar: NSView {
     /// Builds panels in the quiet after launch, one at a time, so none is made while someone waits for it.
     func warm() {
         Task {
-            for f in [Face.tab(.today), .search, .tab(.controls), .switcher, .tab(.github), .tab(.vitals), .tab(.settings), .tab(.shelf), .tab(.tasks), .tab(.paintings), .tab(.world), .notice] {
+            for f in [Face.tab(.today), .search, .tab(.controls), .switcher, .tab(.ai), .tab(.github), .tab(.screen), .tab(.settings), .tab(.shelf), .tab(.tasks), .tab(.vitals), .tab(.world), .tab(.ports), .tab(.colours), .notice] {
                 try? await Task.sleep(for: .milliseconds(120))
                 let v = face(f)
-                if v.superview == nil { isles[.pill]!.park(v) }
+                if v.superview == nil { card.park(v) }
                 v.layoutSubtreeIfNeeded()
             }
         }
@@ -89,9 +139,9 @@ final class Bar: NSView {
         CATransaction.begin()
         CATransaction.setAnimationDuration(animated ? 0.8 : 0)
         CATransaction.setDisableActions(!animated)
-        for i in isles.values { i.paint(lit: i.widget == lit) }
-        apps.paint()
-        tip.paint(); peek.paint()
+        goo.paint(NSColor(Theme.shared.body).cgColor)
+        for i in isles.values { i.paint() }
+        card.paint(); peek.paint(); apps.paint()
         CATransaction.commit()
     }
     private func followColours() {
@@ -102,32 +152,39 @@ final class Bar: NSView {
     /// The island under the pointer brightens a little.
     func light(_ w: Widget?) {
         guard w != lit else { return }
-        let old = lit
-        lit = w
         CATransaction.begin(); CATransaction.setAnimationDuration(0.14)
-        for x in [old, w].compactMap({ $0 }) { isles[x]?.paint(lit: x == w) }
+        if let lit { isles[lit]?.light(false) }
+        if let w { isles[w]?.light(true) }
         CATransaction.commit()
+        lit = w
     }
 
     // MARK: The mouse
 
     override func acceptsFirstMouse(for _: NSEvent?) -> Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? {
-        let p = superview.map { convert(point, from: $0) } ?? point
+        let p = superview.map { convert(point, from: $0) } ?? point, island = Island.shared
         if peek.holds(p) { return peek.hitTest(p) ?? self }
-        guard let w = Island.shared.widget(at: p), let isle = isles[w] else { return nil }
+        if let c = island.card, c.frame.contains(p) { return card.hit(p) ?? self }
+        guard let w = island.widget(at: p), let isle = isles[w] else { return nil }
         if w == .apps { return isle.apps }
-        if w == Island.shared.openWidget, let f = isle.face { return f.hitTest(isle.clip.convert(p, from: self)) ?? self }
+        if w == .pill, let f = isle.face { return f.hitTest(isle.clip.convert(p, from: self)) ?? self }
         return self
     }
 
     private var pressed: (widget: Widget, at: CGPoint, grab: CGFloat)?
     var isCarrying: Bool { pressed != nil && Island.shared.carried != nil }
 
+    private func closed(at p: CGPoint) -> Widget? {
+        let island = Island.shared
+        if let c = island.card, c.frame.contains(p) { return nil }
+        guard let w = island.widget(at: p), !(w == .pill && island.openFace != nil && island.isOpen) else { return nil }
+        return w
+    }
     override func mouseDown(with e: NSEvent) {
-        let p = convert(e.locationInWindow, from: nil), island = Island.shared
-        guard let w = island.widget(at: p), !(w == island.openWidget && island.isOpen) else { return }
-        pressed = (w, p, p.x - island.frames[w]!.midX)
+        let p = convert(e.locationInWindow, from: nil)
+        guard let w = closed(at: p) else { return }
+        pressed = (w, p, p.x - Island.shared.frames[w]!.midX)
         isles[w]?.press(true)
     }
     override func mouseDragged(with e: NSEvent) {
@@ -144,169 +201,97 @@ final class Bar: NSView {
         if Island.shared.carried != nil { Island.shared.putDown() } else { Island.shared.clicked(g.widget) }
     }
     override func rightMouseDown(with e: NSEvent) {
-        let p = convert(e.locationInWindow, from: nil), island = Island.shared
-        guard let w = island.widget(at: p), !(w == island.openWidget && island.isOpen) else { return }
+        let p = convert(e.locationInWindow, from: nil)
+        guard let w = closed(at: p) else { return }
         Menu.bar(w).popUp(positioning: nil, at: p, in: self)
     }
+    override func scrollWheel(with e: NSEvent) {
+        let d = abs(e.scrollingDeltaX) > abs(e.scrollingDeltaY) ? e.scrollingDeltaX : e.scrollingDeltaY
+        Island.shared.scrolled(by: e.hasPreciseScrollingDeltas ? d : d * 12, ended: e.phase == .ended || e.momentumPhase == .ended || (e.phase == [] && e.momentumPhase == []))
+    }
 
-    /// Whether every island has come to rest where it should be, and shows what it should.
+    /// Whether everything has come to rest where it should be, and shows what it should.
     func mistakes() -> [String] {
-        isles.values.compactMap { $0.mistake(Island.shared.frames[$0.widget], face: $0.widget == Island.shared.openWidget ? Island.shared.openFace : nil) }
+        isles.values.compactMap { $0.mistake(Island.shared.frames[$0.widget], face: $0.widget == .pill ? Island.shared.openFace : nil) } + [card.mistake(Island.shared.card.map { ($0.tab, $0.frame) })].compactMap { $0 }
     }
 }
 
-/// Holds panels in place by their middle and the bar's edge, whatever size the opening around them has.
-final class ClipView: NSView {
-    override var isFlipped: Bool { false }
-}
-
-/// One island: a shadow, a body that clips, what it shows at rest, and the panel it is showing.
-final class IsleView: NSView {
-    let widget: Widget
-    let clip = ClipView()
-    private let under = CALayer(), glow = CALayer()
-    private let rest: RestHost?
-    let apps: AppsView?
-    private(set) var face: FaceView?
-    /// Where the body is on the bar, and which part of the canvas shows through it.
-    private var body = CGRect.zero, local = CGRect.zero
-    private var here = false
+/// What an island and a card have in common: a shadow, a liquid body, and a window onto the canvas that content shows
+/// through. The three move as one.
+class BodyView: NSView {
+    let clip = NSView(), blob: CALayer
+    private let under = CALayer()
+    /// Where the body is, and which part of the canvas shows through it.
+    private(set) var body = CGRect.zero, local = CGRect.zero
     private static let spread: CGFloat = 44
 
-    init(_ w: Widget) {
-        widget = w
-        apps = w == .apps ? AppsView() : nil
-        rest = w == .apps ? nil : RestHost(w)
+    init(body b: CALayer) {
+        blob = b
         super.init(frame: .zero)
         wantsLayer = true
         autoresizingMask = [.width, .height]
-        under.contents = Self.shade; under.contentsScale = 2; under.anchorPoint = .zero
+        under.contents = Self.shade; under.contentsScale = 2; under.anchorPoint = .zero; under.opacity = 0
         under.contentsCenter = CGRect(x: 0.49, y: 0.49, width: 0.02, height: 0.02)
-        layer?.addSublayer(under)
+        // Below the liquid, so that a shadow never falls on it.
+        b.superlayer?.superlayer?.addSublayer(under)
+        under.zPosition = -2
         clip.wantsLayer = true
         clip.layer?.masksToBounds = true; clip.layer?.cornerCurve = .continuous
-        clip.layer?.borderWidth = 1; clip.layer?.borderColor = CGColor(gray: 1, alpha: NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast ? 0.5 : 0.1)
         addSubview(clip)
-        glow.opacity = 0
-        clip.layer?.addSublayer(glow)
-        if let rest { clip.addSubview(rest) }
-        if let apps { addSubview(apps) }
-        alphaValue = 0
-        if w != .apps {
-            setAccessibilityElement(true); setAccessibilityRole(.button)
-            setAccessibilityLabel(w.name)
-        }
     }
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
     override func hitTest(_: NSPoint) -> NSView? { nil }
-    override func accessibilityPerformPress() -> Bool { Island.shared.clicked(widget); return true }
-    override func accessibilityFrame() -> NSRect { window.map { $0.convertToScreen(convert(body, to: nil)) } ?? .zero }
-    override func accessibilityChildren() -> [Any]? { face.map { [$0] } ?? [] }
 
-    func place(_ f: CGRect, home: CGRect, face next: FaceView?, height h: CGFloat, glide: Glide?) {
-        let was = body, old = local, opened = face, first = !here
-        if first { here = true; alphaValue = 1; layer?.fade(from: 0, over: 0.2) }
-        // An open island looks out on the canvas where it is; a closed one always on its own home, wherever it has been pushed.
-        body = f
-        local = next != nil ? f : CGRect(origin: home.origin, size: f.size)
-        if clip.frame != body { clip.frame = body }
-        clip.setBoundsOrigin(local.origin)
+    /// `centred` keeps what shows in the middle while the width changes; otherwise the canvas stays still and the window moves over it.
+    func move(to f: CGRect, showing l: CGRect, radius: CGFloat, shadow: Float, centred: Bool, _ glide: Glide?) {
+        let was = body, old = local, before = blob.cornerRadius, dark = under.opacity
+        body = f; local = l
+        if clip.frame != f { clip.frame = f }
+        clip.setBoundsOrigin(l.origin)
+        clip.layer?.cornerRadius = radius
+        blob.bounds = CGRect(origin: .zero, size: f.size); blob.position = f.origin; blob.cornerRadius = radius
         under.bounds = CGRect(origin: .zero, size: CGSize(width: f.width + 2 * Self.spread, height: f.height + 2 * Self.spread))
         under.position = CGPoint(x: f.minX - Self.spread, y: f.minY - Self.spread)
-        under.opacity = next == nil ? 0.62 : 1
-        let radius = next == nil || f.height <= h ? h / 2 : 28, before = clip.layer?.cornerRadius ?? radius
-        clip.layer?.cornerRadius = radius
-        if let rest, rest.frame != home { rest.frame = home }
-        apps?.place(f)
-
-        if next !== opened { swap(to: next, in: f, from: opened, quick: (glide?.response ?? 0) < 0.25) } else if let next { next.settle(in: f) }
-        // Search starts as a single line and grows, so the light follows the size and not the opening.
-        let g = glow.opacity
-        glow.opacity = next == nil || f.height < 100 ? 0 : 1
-        if next != nil { glow.frame = f }
-        glow.fade(from: g, over: 0.25)
-
-        guard let glide, !first else { return }
-        let layers = [clip.layer, under]
-        for l in layers {
+        under.opacity = shadow
+        guard let glide else { return }
+        for l in [clip.layer, blob, under] {
             glide.add("position.x", from: was.minX - f.minX, to: l)
             glide.add("position.y", from: was.minY - f.minY, to: l)
             glide.add("bounds.size.width", from: was.width - f.width, to: l)
             glide.add("bounds.size.height", from: was.height - f.height, to: l)
         }
-        let closed = next == nil && opened == nil
-        glide.add("bounds.origin.x", from: closed ? (f.width - was.width) / 2 : old.minX - local.minX, to: clip.layer)
-        glide.add("bounds.origin.y", from: closed ? 0 : old.minY - local.minY, to: clip.layer)
+        glide.add("bounds.origin.x", from: centred ? (f.width - was.width) / 2 : old.minX - l.minX, to: clip.layer)
+        glide.add("bounds.origin.y", from: centred ? 0 : old.minY - l.minY, to: clip.layer)
         glide.add("cornerRadius", from: before - radius, to: clip.layer)
-        glide.add("position.x", from: was.minX - f.minX, to: apps?.layer)
-        glide.add("position.y", from: was.minY - f.minY, to: apps?.layer)
+        glide.add("cornerRadius", from: before - radius, to: blob)
+        under.fade(from: dark, over: 0.25)
+    }
+    /// Puts the body somewhere without anyone seeing it move.
+    func set(_ f: CGRect, radius: CGFloat) {
+        for l in [clip.layer, blob, under] { l?.removeAllAnimations() }
+        move(to: f, showing: f, radius: radius, shadow: 0, centred: false, nil)
     }
 
-    private func swap(to next: FaceView?, in f: CGRect, from old: FaceView?, quick: Bool) {
-        if let old {
-            let a = Float(old.alphaValue)
-            old.show(false)
-            old.layer?.fade(from: a, over: 0.1)
+    func drift(from want: CGRect, showing origin: CGPoint) -> String? {
+        guard let p = clip.layer?.presentation(), let b = blob.presentation() else { return "is not drawn" }
+        for (name, l) in [("window", p), ("body", b)] {
+            let r = CGRect(origin: l.position, size: l.bounds.size)
+            if abs(r.minX - want.minX) > 1 || abs(r.minY - want.minY) > 1 || abs(r.width - want.width) > 1 || abs(r.height - want.height) > 1 { return "\(name) drawn \(r), should be \(want)" }
         }
-        face = next
-        let hidden = next == nil
-        if let rest {
-            let a = Float(rest.alphaValue)
-            rest.alphaValue = hidden ? 1 : 0
-            rest.layer?.fade(from: a, over: hidden ? 0.24 : 0.08)
-        }
-        guard let next else { return }
-        if next.superview !== clip { clip.addSubview(next) }
-        next.settle(in: f)
-        let a = Float(next.alphaValue)
-        next.show(true)
-        // From the keyboard it is simply there. Under the pointer it rises with the shape.
-        if quick { next.layer?.fade(from: a, over: 0.06) } else {
-            next.layer?.fade(from: a, over: 0.2)
-            Motion.opening.add("transform.translation.y", from: Prefs.shared.atTop ? 14 : -14, to: next.layer)
-        }
-    }
-
-    /// Keeps a panel ready, unseen.
-    func park(_ v: FaceView) { v.show(false); clip.addSubview(v, positioned: .below, relativeTo: rest) }
-
-    func leave() {
-        guard here else { return }
-        here = false
-        alphaValue = 0
-        layer?.fade(from: 1, over: 0.16)
-    }
-
-    func paint(lit: Bool) {
-        let t = Theme.shared, c = NSColor(t.body)
-        clip.layer?.backgroundColor = (lit ? c.blended(withFraction: 0.09, of: .white) ?? c : c).cgColor
-        if let g = t.glow, glow.contents == nil || !lit { glow.contents = g }
+        if abs(p.bounds.minX - origin.x) > 1 || abs(p.bounds.minY - origin.y) > 1 { return "looks at \(p.bounds.origin), should be \(origin)" }
+        return nil
     }
 
     /// Gives under the finger on the way down.
     func press(_ down: Bool) {
-        guard let l = clip.layer, !Motion.reduced else { return }
-        let s: CGFloat = down ? 0.965 : 1, w = body.width / 2, h = body.height / 2
-        let to = CATransform3DTranslate(CATransform3DScale(CATransform3DMakeTranslation(w * (1 - s) / 1, h * (1 - s), 0), s, s, 1), 0, 0, 0)
-        for x in [l] {
-            let a = CASpringAnimation(perceptualDuration: down ? 0.1 : 0.3, bounce: down ? 0 : 0.3)
+        guard !Motion.reduced else { return }
+        let s: CGFloat = down ? 0.965 : 1, to = CATransform3DScale(CATransform3DMakeTranslation(body.width / 2 * (1 - s), body.height / 2 * (1 - s), 0), s, s, 1)
+        for x in [clip.layer!, blob] {
+            let a = CASpringAnimation(perceptualDuration: down ? 0.1 : 0.34, bounce: down ? 0 : 0.35)
             a.keyPath = "transform"; a.fromValue = x.presentation()?.transform ?? x.transform; a.toValue = to
             x.transform = to
             x.add(a, forKey: "press")
         }
-    }
-
-    func mistake(_ want: CGRect?, face f: Face?) -> String? {
-        guard let want else { return alphaValue == 0 ? nil : "\(widget) should have left" }
-        guard let p = clip.layer?.presentation() else { return "\(widget) is not drawn" }
-        let shown = CGRect(origin: p.position, size: p.bounds.size)
-        if abs(shown.minX - want.minX) > 1 || abs(shown.minY - want.minY) > 1 || abs(shown.width - want.width) > 1 || abs(shown.height - want.height) > 1 { return "\(widget) drawn \(shown), should be \(want)" }
-        if face?.face != f { return "\(widget) shows \(String(describing: face?.face)), should show \(String(describing: f))" }
-        if let l = face?.layer?.presentation(), l.opacity < 0.98 { return "\(widget)'s panel is at \(l.opacity)" }
-        if let l = rest?.layer?.presentation(), abs(l.opacity - (f == nil ? 1 : 0)) > 0.02 { return "\(widget)'s resting content is at \(l.opacity)" }
-        let origin = f == nil ? Island.shared.homes[widget]!.origin : want.origin
-        if abs(p.bounds.minX - origin.x) > 1 || abs(p.bounds.minY - origin.y) > 1 { return "\(widget) looks at \(p.bounds.origin), should be \(origin)" }
-        return nil
     }
 
     /// A soft shadow, drawn once and stretched from its middle. Small enough for the smallest bar, and a little
@@ -314,13 +299,208 @@ final class IsleView: NSView {
     private static let shade: CGImage? = {
         let side = 126, c = CGContext(data: nil, width: side * 2, height: side * 2, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
         c?.scaleBy(x: 2, y: 2)
-        let shape = CGPath(roundedRect: CGRect(x: spread + 4, y: spread + 4, width: 30, height: 30), cornerWidth: 15, cornerHeight: 15, transform: nil)
-        for (blur, drop, alpha) in [(24.0, 7.0, 0.42)] {
-            c?.setShadow(offset: CGSize(width: 0, height: -drop * 2), blur: blur * 2, color: CGColor(gray: 0, alpha: alpha))
-            c?.setFillColor(.black); c?.addPath(shape); c?.fillPath()
-        }
+        c?.setShadow(offset: CGSize(width: 0, height: -14), blur: 48, color: CGColor(gray: 0, alpha: 0.42))
+        c?.setFillColor(.black); c?.addPath(CGPath(roundedRect: CGRect(x: spread + 4, y: spread + 4, width: 30, height: 30), cornerWidth: 15, cornerHeight: 15, transform: nil)); c?.fillPath()
         return c?.makeImage()
     }()
+}
+
+/// An open panel's background: the body's own colour by the bar, sinking into black, with the wallpaper's light in it.
+final class Depths {
+    private let dark = CAGradientLayer(), glow = CALayer()
+    init(in l: CALayer?) {
+        for x in [dark, glow] { x.opacity = 0; l?.addSublayer(x) }
+        dark.colors = [0, 0.55, 0.9, 1].map { CGColor(gray: 0, alpha: $0) }; dark.locations = [0, 0.24, 0.55, 1]
+    }
+    func paint() { glow.contents = Theme.shared.glow }
+    func set(_ on: Bool, in f: CGRect?) {
+        let a = dark.opacity
+        dark.opacity = on ? 1 : 0; glow.opacity = on ? 0.55 : 0
+        let top = Prefs.shared.atTop
+        dark.startPoint = CGPoint(x: 0.5, y: top ? 1 : 0); dark.endPoint = CGPoint(x: 0.5, y: top ? 0 : 1)
+        if let f { dark.frame = f; glow.frame = f }
+        dark.fade(from: a, over: 0.22); glow.fade(from: a * 0.55, over: 0.3)
+    }
+}
+
+/// One island, with what it shows at rest and, in the pill's case, what it opens into.
+final class IsleView: BodyView {
+    let widget: Widget
+    private let rest: RestHost?, depths: Depths, shine = CALayer(), line: TimerLine?
+    let apps: AppsView?
+    private(set) var face: FaceView?
+    private(set) var here = false
+
+    init(_ w: Widget, body: CALayer) {
+        widget = w
+        apps = w == .apps ? AppsView() : nil
+        rest = w == .apps ? nil : RestHost(w)
+        line = w == .pill ? TimerLine() : nil
+        let holder = CALayer()
+        depths = Depths(in: holder)
+        super.init(body: body)
+        clip.layer?.addSublayer(holder)
+        shine.backgroundColor = CGColor(gray: 1, alpha: 0.07); shine.opacity = 0
+        clip.layer?.addSublayer(shine)
+        if let rest { clip.addSubview(rest) }
+        if let apps { addSubview(apps) }
+        if let line { layer?.addSublayer(line.layer) }
+        alphaValue = 0
+        if w != .apps { setAccessibilityElement(true); setAccessibilityRole(.button); setAccessibilityLabel(w.name) }
+    }
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+    override func accessibilityPerformPress() -> Bool { Island.shared.clicked(widget); return true }
+    override func accessibilityFrame() -> NSRect { window.map { $0.convertToScreen(convert(body, to: nil)) } ?? .zero }
+    override func accessibilityChildren() -> [Any]? { face.map { [$0] } ?? [] }
+
+    /// Starts inside its neighbour, to part from it like a drop.
+    func bud(from f: CGRect) { set(f, radius: f.height / 2); alphaValue = 0 }
+
+    func place(_ f: CGRect, home: CGRect, face next: FaceView?, glide: Glide?) {
+        let opened = face, first = !here
+        if first { here = true; blob.isHidden = false; alphaValue = 1; layer?.fade(from: 0, over: 0.3) }
+        let open = next != nil, tall = f.height > 80
+        // An open island looks out on the canvas where it is; a closed one always on its own home, wherever it has been pushed.
+        move(to: f, showing: open ? f : CGRect(origin: home.origin, size: f.size), radius: tall ? 24 : f.height / 2, shadow: tall ? 1 : 0.6, centred: !open && opened == nil && !first, first && glide == nil ? nil : glide)
+        if let rest, rest.frame != home { rest.frame = home }
+        shine.frame = home
+        if let apps {
+            let old = apps.place(f)
+            glide?.add("position.x", from: old.x, to: apps.layer); glide?.add("position.y", from: old.y, to: apps.layer)
+        }
+        if next !== opened {
+            let quick = (glide?.response ?? 0) < 0.25
+            opened?.leave(quick: quick)
+            face = next
+            if let rest {
+                let a = Float(rest.alphaValue)
+                rest.alphaValue = open ? 0 : 1
+                rest.layer?.fade(from: a, over: open ? 0.09 : 0.26)
+                if !open, !quick { rest.layer?.focus(from: 7, over: 0.32) }
+            }
+            if let next {
+                if next.superview !== clip { clip.addSubview(next) }
+                next.settle(in: f)
+                next.arrive(quick: quick)
+            }
+        } else { next?.settle(in: f) }
+        // Search starts as a single line and grows, so the depths follow the size and not the opening.
+        depths.set(open && tall, in: open ? f : nil)
+        line?.follow(f, shown: !open, glide)
+    }
+
+    /// Sinks back into its neighbour.
+    func leave(into f: CGRect?, _ glide: Glide?) {
+        guard here else { return }
+        here = false
+        alphaValue = 0
+        layer?.fade(from: 1, over: 0.12)
+        if let f { move(to: f, showing: f, radius: f.height / 2, shadow: 0, centred: false, glide) }
+        Task { try? await Task.sleep(for: .milliseconds(420)); if !here { blob.isHidden = true } }
+    }
+
+    func paint() { depths.paint(); line?.paint() }
+    func light(_ on: Bool) { shine.opacity = on ? 1 : 0 }
+
+    func mistake(_ want: CGRect?, face f: Face?) -> String? {
+        guard let want else { return alphaValue == 0 ? nil : "\(widget) should have left" }
+        if let d = drift(from: want, showing: f == nil ? Island.shared.homes[widget]!.origin : want.origin) { return "\(widget) \(d)" }
+        if face?.face != f { return "\(widget) shows \(String(describing: face?.face)), should show \(String(describing: f))" }
+        if let l = face?.layer?.presentation(), l.opacity < 0.98 { return "\(widget)'s panel is at \(l.opacity)" }
+        if let l = rest?.layer?.presentation(), abs(l.opacity - (f == nil ? 1 : 0)) > 0.02 { return "\(widget)'s resting content is at \(l.opacity)" }
+        return nil
+    }
+}
+
+/// The card that hangs from an island. It drips out of it, and when another island is clicked it goes over there.
+final class CardView: BodyView {
+    private let depths: Depths
+    private var face: FaceView?
+    private var going: Task<Void, Never>?
+    var from: Widget?
+    private(set) var isUp = false
+
+    override init(body: CALayer) {
+        let holder = CALayer()
+        depths = Depths(in: holder)
+        super.init(body: body)
+        clip.layer?.addSublayer(holder)
+    }
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+    func hit(_ p: CGPoint) -> NSView? { superview.flatMap { s in face?.hitTest(clip.convert(p, from: s)) } }
+    func paint() { depths.paint() }
+    func park(_ v: FaceView) { v.show(false); clip.addSubview(v) }
+
+    func show(_ next: FaceView, at f: CGRect, from isle: CGRect, _ glide: Glide?) {
+        going?.cancel(); going = nil
+        if !isUp {
+            isUp = true
+            // Hidden behind its island, a touch smaller, so the first frame is still just the island.
+            if blob.isHidden { set(isle.insetBy(dx: 5, dy: 3), radius: isle.height / 2 - 3) }
+            blob.isHidden = false
+        }
+        move(to: f, showing: f, radius: 24, shadow: 1, centred: false, glide)
+        depths.set(true, in: f)
+        if next !== face {
+            face?.leave(quick: false)
+            face = next
+            if next.superview !== clip { clip.addSubview(next) }
+            next.settle(in: f)
+            next.arrive(quick: false)
+        } else { next.settle(in: f) }
+    }
+    func hide(into isle: CGRect?, _ glide: Glide?) {
+        guard isUp else { return }
+        isUp = false
+        face?.leave(quick: false); face = nil
+        depths.set(false, in: nil)
+        let f = (isle ?? body).insetBy(dx: 5, dy: 3)
+        move(to: f, showing: f, radius: f.height / 2, shadow: 0, centred: false, glide)
+        going = Task { try? await Task.sleep(for: .milliseconds(520)); if !Task.isCancelled { blob.isHidden = true } }
+    }
+    func mistake(_ want: (tab: Tab, frame: CGRect)?) -> String? {
+        guard let want else { return isUp || !blob.isHidden ? "the card should have gone" : nil }
+        if let d = drift(from: want.frame, showing: want.frame.origin) { return "card \(d)" }
+        if face?.face != .tab(want.tab) { return "the card shows \(String(describing: face?.face)), should show \(want.tab)" }
+        if let l = face?.layer?.presentation(), l.opacity < 0.98 { return "the card's panel is at \(l.opacity)" }
+        return nil
+    }
+}
+
+/// A timer runs round the pill's own edge, and drains as it goes. One animation for the whole of it.
+final class TimerLine {
+    let layer = CAShapeLayer()
+    private var run: Countdown.Run?
+    init() {
+        layer.fillColor = nil; layer.lineWidth = 2; layer.lineCap = .round; layer.opacity = 0; layer.zPosition = 2
+    }
+    func paint() { layer.strokeColor = NSColor(Theme.shared.accent).cgColor }
+    func follow(_ f: CGRect, shown: Bool, _ glide: Glide?) {
+        let now = Countdown.shared.run, on = shown && now != nil, was = layer.opacity
+        let r = f.insetBy(dx: 1, dy: 1), k = r.height / 2, p = CGMutablePath()
+        // From the middle of the top, all the way round.
+        p.move(to: CGPoint(x: r.midX, y: r.maxY)); p.addLine(to: CGPoint(x: r.maxX - k, y: r.maxY))
+        p.addArc(center: CGPoint(x: r.maxX - k, y: r.midY), radius: k, startAngle: .pi / 2, endAngle: -.pi / 2, clockwise: true)
+        p.addLine(to: CGPoint(x: r.minX + k, y: r.minY))
+        p.addArc(center: CGPoint(x: r.minX + k, y: r.midY), radius: k, startAngle: -.pi / 2, endAngle: .pi / 2, clockwise: true)
+        p.addLine(to: CGPoint(x: r.midX, y: r.maxY))
+        if on, was > 0, let glide, !Motion.reduced {
+            let a = CASpringAnimation(perceptualDuration: glide.response, bounce: 1 - glide.damping); a.keyPath = "path"; a.fromValue = layer.presentation()?.path ?? layer.path; a.toValue = p
+            layer.add(a, forKey: "path")
+        }
+        layer.path = p
+        layer.opacity = on ? 1 : 0
+        layer.fade(from: was, over: on ? 0.3 : 0.08)
+        guard now != run else { return }
+        run = now
+        layer.removeAnimation(forKey: "drain")
+        guard let now, now.total > 0 else { return }
+        let left = Countdown.shared.left(), part = min(1, left / now.total)
+        layer.strokeEnd = part
+        guard now.pausedWith == nil else { return }
+        let a = CABasicAnimation(keyPath: "strokeEnd"); a.fromValue = part; a.toValue = 0; a.duration = left; a.isRemovedOnCompletion = false; a.fillMode = .forwards
+        layer.add(a, forKey: "drain")
+    }
 }
 
 /// Lets a panel know whether it is on show, without building it again.
@@ -328,7 +508,7 @@ final class IsleView: NSView {
 private struct Shown<Content: View>: View {
     let showing: Showing, content: Content
     var body: some View {
-        content.environment(\.live, showing.on).environment(\.colorScheme, .dark).tint(Theme.shared.accent)
+        content.font(.fig(13)).environment(\.live, showing.on).environment(\.colorScheme, .dark).tint(Theme.shared.accent)
     }
 }
 
@@ -350,9 +530,12 @@ final class FaceView: NSView {
         case .tab(.settings): AnyView(SettingsView())
         case .tab(.controls): AnyView(ControlsView())
         case .tab(.vitals): AnyView(VitalsView())
-        case .tab(.paintings): AnyView(PaintingsView())
         case .tab(.github): AnyView(GitHubView())
         case .tab(.world): AnyView(WorldView())
+        case .tab(.ai): AnyView(AIView())
+        case .tab(.screen): AnyView(ScreenTimeView())
+        case .tab(.ports): AnyView(PortsView())
+        case .tab(.colours): AnyView(ColoursView())
         case .notice: AnyView(NoticeHost())
         case .search: AnyView(SearchView())
         case .switcher: AnyView(SwitcherView())
@@ -371,7 +554,7 @@ final class FaceView: NSView {
     /// Panels have one size for good. Those that grow with what is in them are as tall as they can get, and show the end by the bar.
     private var size: CGSize? {
         switch face {
-        case .tab(let t): CGSize(width: t.size.width, height: min(t.size.height, Island.shared.canvas.height - Island.shared.margin - 40))
+        case .tab(let t): Island.shared.fitted(t)
         case .search: CGSize(width: SearchView.width, height: Search.tallest)
         case .drop, .welcome, .notice, .switcher: nil
         }
@@ -381,6 +564,21 @@ final class FaceView: NSView {
         let r = CGRect(x: f.midX - s.width / 2, y: Prefs.shared.atTop ? f.maxY - s.height : f.minY, width: s.width, height: s.height)
         if frame != r { frame = r }
         if host.frame.size != s { host.frame = CGRect(origin: .zero, size: s) }
+    }
+    /// Comes into focus as the shape opens round it. From the keyboard it is simply there.
+    func arrive(quick: Bool) {
+        let a = Float(alphaValue)
+        show(true)
+        layer?.removeAnimation(forKey: "focus")
+        layer?.fade(from: a, over: quick ? 0.05 : 0.24)
+        guard !quick else { return }
+        layer?.focus(from: 12, over: 0.36)
+        Motion.opening.add("transform.translation.y", from: Prefs.shared.atTop ? 16 : -16, to: layer)
+    }
+    func leave(quick: Bool) {
+        let a = Float(alphaValue)
+        show(false)
+        layer?.fade(from: a, over: quick ? 0.05 : 0.12)
     }
     func show(_ on: Bool) {
         alphaValue = on ? 1 : 0
