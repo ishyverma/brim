@@ -1,58 +1,50 @@
 # Brim
 
-A native macOS app that lives in the notch: music, weather, timers, your day, a file shelf, quick controls,
-search and a window switcher, all in the colours of your wallpaper. Swift, AppKit and SwiftUI, no dependencies.
+A row of floating islands in place of the Mac's Dock, in the colours of your wallpaper.
+
+From left to right:
+
+| Island | At rest | Click it |
+|---|---|---|
+| This Mac | memory and processor | graphs, network, storage |
+| Status | weather, Wi-Fi, battery (and the time while a song plays) | Wi-Fi, dark mode, volume, brightness, lock |
+| The pill | the time, a song, or a timer | your day, a shelf for files, settings. Pointing at it is enough |
+| Apps | search, your apps, the Trash | opens, switches to, or hides an app. Right-click for more |
+| Paintings | your wallpaper | twelve paintings to hang |
+
+- **⇧⌘Space** searches apps and files, does sums, and understands "timer 10 min" or "Gym Fri 7am".
+- **⌥Tab** shows every window. Type to narrow them down.
+- Drop a file on the pill to keep it on the shelf, on an app to open it there, or on the Trash.
+- Right-click any island but the apps to quit Brim or bring the Dock back.
+
+## Your Dock
+
+Brim turns on the Dock's own auto-hide with a very long delay, after writing down what the settings were. They go back when
+you quit, and a small helper process puts them back if Brim crashes. By hand: `Support/restore-dock.sh`.
+
+## Room for windows
+
+macOS keeps space free only for its own Dock. With the Accessibility permission Brim shortens a window that would run under
+the bar. Without it, and in full screen, the bar slides away and returns when the pointer touches the bottom edge.
 
 ## Build
 
-    ./build.sh            # dist/Brim.app
-    ./build.sh install    # also copies it to /Applications and opens it
-    ./test.sh             # engine tests
+Needs only Apple's command line tools.
 
-Apple's command line tools are enough; Xcode is not needed. macOS 15 or later.
+    ./build.sh          # makes dist/Brim.app
+    ./build.sh install  # copies it to /Applications and opens it
+    ./test.sh           # tests the search engine
 
-## Use
-
-| Do this | Get this |
-| --- | --- |
-| Point at the notch | Today, Shelf, Controls, Paintings, Settings |
-| ⇧⌘Space | Search: apps, files, `18% of 240`, `10 km in miles`, `timer 10 min tea`, `focus 25`, `todo …`, `Gym Fri 7am` |
-| Hold ⌥, press Tab | Every window. Type a name, or press 1–9 |
-| Drag a file to the notch | It waits on the shelf |
-| Right-click the notch | Settings, Quit |
-
-## How it is made
-
-- `Sources/BrimCore`: the file index, matcher, calculator and phrase reader. No UI.
-- `Sources/Brim`: the app. `Island.swift` decides what is showing and how big it is, `Panel.swift` is the one
-  window and its pointer and keys, `Motion.swift` holds every animation.
-- `Support/media.m`: now-playing. Since macOS 15.4 only Apple's own programs may read it, so this runs inside `/usr/bin/perl`.
-
-It uses private macOS calls for now-playing, brightness, dark mode, locking and matching windows.
-They can break in a macOS update, and rule out the Mac App Store.
-
-## Permissions, all optional
-
-- Accessibility: lets the switcher raise one exact window. Without it you get the app's last-used window.
-- Screen Recording: live window previews.
-- Calendar: your week, and adding events.
-- Desktop, Documents, Downloads: asked for only when you switch on "Search my folders".
-
-The build is signed only for this Mac, so macOS may ask again after a rebuild. Set `BRIM_IDENTITY` to a signing
-identity to avoid that.
+The app is signed ad hoc, so macOS may ask for permissions again after a rebuild.
 
 ## What goes online
 
-- Open-Meteo: a town's name, for the forecast. Until you set one, the town in your time zone.
-- LRCLIB: title, artist, album and length of the song, only with lyrics switched on.
-- Wikimedia Commons: the paintings, when you open that tab.
-- Google: only when you pick "Search the web".
+The forecast (Open-Meteo), paintings (Wikimedia Commons), and lyrics (lrclib.net) only if you switch them on. File names stay in memory on this Mac.
 
-File names stay in memory on this Mac.
+## Looking at one state
 
-## Checking it
+    dist/Brim.app/Contents/MacOS/Brim --demo today     # also bar, shelf, settings, controls, vitals, paintings, search, switcher, song, drop, welcome
+    dist/Brim.app/Contents/MacOS/Brim --demo check     # jumps about and checks every island ends up the right size
+    dist/Brim.app/Contents/MacOS/Brim --demo tour      # times each move
 
-    dist/Brim.app/Contents/MacOS/Brim --demo today --wallpaper some.jpg   # any tab, or search, switcher, drop, welcome
-    dist/Brim.app/Contents/MacOS/Brim --demo tour     # times every first frame
-    dist/Brim.app/Contents/MacOS/Brim --demo check    # jumps about at random and checks the shape settles
-    swift run -c release brim-bench                   # file search against Spotlight's index
+Demos never touch the Dock.
