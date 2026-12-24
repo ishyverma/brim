@@ -25,7 +25,7 @@ struct ShelfView: View {
                 if shelf.files.isEmpty {
                     VStack(spacing: 7) {
                         Image(systemName: "tray.and.arrow.down.fill").font(.system(size: 22)).foregroundStyle(theme.accent)
-                        Text("Drag files up to the notch to keep them at hand").font(.system(size: 12.5)).foregroundStyle(.white.opacity(0.55))
+                        Text("Drag files to the pill to keep them at hand").font(.system(size: 12.5)).foregroundStyle(.white.opacity(0.55))
                     }
                 } else {
                     ScrollView(.horizontal) {
@@ -94,8 +94,7 @@ struct DropView: View {
         .background(theme.accent.opacity(over ? 0.18 : 0.05), in: .rect(cornerRadius: 18, style: .continuous))
         .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(theme.accent.opacity(over ? 0.9 : 0.35), style: .init(lineWidth: 1.5, dash: [6, 5])) }
         .padding(12)
-        .padding(.top, island.notch.height - 6)
-        .frame(width: 400, height: island.notch.height + 132)
+        .frame(width: 400, height: 150)
         .animation(Motion.bounce, value: over)
         .contentShape(.rect)
         .onDrop(of: [.fileURL], isTargeted: $over) { p in
@@ -112,24 +111,40 @@ struct ControlsView: View {
     let system = System.shared, theme = Theme.shared
     var body: some View {
         VStack(spacing: 10) {
-            HStack(spacing: 10) {
-                FatSlider(symbol: system.muted || system.volume == 0 ? "speaker.slash.fill" : system.volume < 0.5 ? "speaker.wave.1.fill" : "speaker.wave.3.fill", label: "Volume",
-                          value: system.muted ? 0 : Double(system.volume), color: theme.accent, change: { system.setVolume(Float($0)) }, tapIcon: system.toggleMute)
-                if let b = system.brightness {
-                    FatSlider(symbol: b < 0.4 ? "sun.min.fill" : "sun.max.fill", label: "Brightness", value: Double(b), color: .white.opacity(0.92), change: { system.setBrightness(Float($0)) })
-                }
+            HStack {
+                TimelineView(.everyMinute) { Text($0.date, format: .dateTime.weekday(.wide).day().month(.wide)).font(.system(size: 15, weight: .semibold)) }
+                Spacer()
+                Button { Island.shared.open(.settings, pin: true) } label: { Image(systemName: "gearshape.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white.opacity(0.7)).frame(width: 30, height: 30).background(.white.opacity(0.09), in: .circle) }
+                    .buttonStyle(Press(scale: 0.9)).accessibilityLabel("Settings")
             }
-            .frame(height: 46)
+            .padding(.leading, 4).frame(height: 30)
             HStack(spacing: 10) {
                 tile("Wi-Fi", "wifi", on: system.wifi, system.toggleWiFi)
                 tile("Dark", "circle.lefthalf.filled", on: system.dark, system.toggleDark)
                 tile("Awake", "cup.and.saucer.fill", on: system.awake, system.toggleAwake)
+            }
+            FatSlider(symbol: system.muted || system.volume == 0 ? "speaker.slash.fill" : system.volume < 0.5 ? "speaker.wave.1.fill" : "speaker.wave.3.fill", label: "Volume",
+                      value: system.muted ? 0 : Double(system.volume), color: theme.accent, change: { system.setVolume(Float($0)) }, tapIcon: system.toggleMute).frame(height: 46)
+            FatSlider(symbol: (system.brightness ?? 1) < 0.4 ? "sun.min.fill" : "sun.max.fill", label: "Brightness", value: Double(system.brightness ?? 1), color: .white.opacity(0.92), change: { system.setBrightness(Float($0)) })
+                .frame(height: 46).opacity(system.brightness == nil ? 0.4 : 1).allowsHitTesting(system.brightness != nil)
+            HStack(spacing: 10) {
                 tile("Capture", "camera.viewfinder") { Island.shared.close(); system.screenshot() }
                 tile("Display off", "moon.zzz.fill", system.sleepDisplay)
                 tile("Lock", "lock.fill", system.lock)
             }
-            VitalsGrid()
+            HStack(spacing: 6) {
+                Image(systemName: system.charging ? "bolt.fill" : "battery.75percent").foregroundStyle(theme.accent)
+                Text(system.battery.map { "\($0)%" } ?? "On mains power")
+                Text(power).foregroundStyle(.white.opacity(0.5))
+                Spacer()
+                Text(system.output).foregroundStyle(.white.opacity(0.5)).lineLimit(1)
+            }
+            .font(.system(size: 12, weight: .medium)).padding(.horizontal, 6).frame(height: 18)
         }
+    }
+    private var power: String {
+        guard let m = system.minutesLeft else { return system.charging ? "Plugged in" : "" }
+        return "\(m / 60)h \(m % 60)m " + (system.charging ? "to full" : "left")
     }
     private func tile(_ name: String, _ symbol: String, on: Bool = false, _ run: @escaping () -> Void) -> some View {
         Button { withAnimation(Motion.settle) { run() } } label: {
@@ -145,8 +160,21 @@ struct ControlsView: View {
     }
 }
 
+struct VitalsView: View {
+    var body: some View {
+        VStack(spacing: 10) {
+            HStack {
+                Text("This Mac").font(.system(size: 15, weight: .semibold))
+                Spacer()
+                Button { NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Activity Monitor.app")); Island.shared.close() } label: { Text("Activity Monitor").font(.system(size: 11.5, weight: .semibold)).padding(.horizontal, 11).frame(height: 26).background(.white.opacity(0.09), in: .capsule) }.buttonStyle(Press())
+            }
+            .padding(.leading, 4).frame(height: 26)
+            VitalsGrid()
+        }
+    }
+}
+
 private struct VitalsGrid: View {
-    let system = System.shared
     @Environment(\.live) private var live
     var body: some View {
         // Out of sight it reads nothing, so a new sample does not redraw it.
@@ -155,14 +183,9 @@ private struct VitalsGrid: View {
             vital("Processor", "\(Int((v?.cpu ?? 0) * 100))%", "cpu", v?.cpuHistory ?? [], top: 1)
             vital("Network", Vitals.rate(v?.down ?? 0), "arrow.down", v?.netHistory ?? [], top: nil, detail: "↑ " + Vitals.rate(v?.up ?? 0))
             gauge("Memory", String(format: "%.1f GB", v?.usedGB ?? 0), "memorychip", v?.memory ?? 0, "of \(ProcessInfo.processInfo.physicalMemory >> 30) GB")
-            if let b = system.battery { gauge("Battery", "\(b)%", system.charging ? "bolt.fill" : "battery.75percent", Double(b) / 100, power) }
-            else { gauge("Storage", "\(Int(v?.freeGB ?? 0)) GB free", "internaldrive", v?.disk ?? 0, "") }
+            gauge("Storage", "\(Int(v?.freeGB ?? 0)) GB free", "internaldrive", v?.disk ?? 0, "")
         }
         .watchingVitals(close: true)
-    }
-    private var power: String {
-        guard let m = system.minutesLeft else { return system.charging ? "Plugged in" : "" }
-        return "\(m / 60)h \(m % 60)m " + (system.charging ? "to full" : "left")
     }
     private func vital(_ name: String, _ value: String, _ symbol: String, _ history: [Double], top: Double?, detail: String = "") -> some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -325,13 +348,13 @@ struct SettingsView: View {
                     row("Search shortcut", prefs.searchKey.takenByMac ? "macOS is using this one. Free it in Keyboard settings." : nil) { Cycle(value: $prefs.searchKey, all: HotKey.Choice.allCases, name: \.label) }
                         .onChange(of: prefs.searchKey) { HotKey.setSearch() }
                     line
-                    row("Window switcher, ⌥Tab", Switcher.shared.canReach ? nil : "Exact windows need Accessibility") {
+                    row("Windows make room for the bar", Switcher.shared.canReach ? "And ⌥Tab reaches every window" : "Needs Accessibility. Until then the bar slides away") {
                         if !Switcher.shared.canReach { Button("Allow") { Switcher.shared.askToReach() }.controlSize(.small) } else { Image(systemName: "checkmark").foregroundStyle(Theme.shared.accent) }
                     }
                     line
-                    row("Left of the notch") { Cycle(value: $prefs.left, all: Glance.allCases, name: \.name) }
+                    row("Put the Dock away", "It comes back when you quit Brim") { Toggle("", isOn: $prefs.replacesDock) }.onChange(of: prefs.replacesDock) { Panel.shared.applyDock() }
                     line
-                    row("Right of the notch") { Cycle(value: $prefs.right, all: Glance.allCases, name: \.name) }
+                    row("Open the pill when I point at it") { Toggle("", isOn: $prefs.opensOnHover) }
                     line
                     row("Town for the weather") {
                         Field(text: $city, placeholder: Weather.shared.place, size: 12, editing: { Island.shared.typing = $0 }, submit: { prefs.city = city; Weather.shared.refresh(force: true) }).frame(width: 110)
@@ -339,14 +362,14 @@ struct SettingsView: View {
                 }
                 .card()
                 VStack(spacing: 0) {
-                    row("Open when I point at it") { Toggle("", isOn: $prefs.opensOnHover) }
-                    line
                     row("Open at login") { Toggle("", isOn: $login) }
                         .onChange(of: login) { _, on in
                             do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch { login = SMAppService.mainApp.status == .enabled }
                         }
                     line
-                    row("Lyrics under the notch", "Looks songs up on lrclib.net") { Toggle("", isOn: $prefs.lyrics) }.onChange(of: prefs.lyrics) { Media.shared.fetchLyrics() }
+                    row("Lyrics in the pill", "Looks songs up on lrclib.net") { Toggle("", isOn: $prefs.lyrics) }.onChange(of: prefs.lyrics) { Media.shared.fetchLyrics() }
+                    line
+                    row("Colours from the wallpaper", "Pick a painting to change them") { Button("Choose") { Island.shared.open(.paintings, pin: true) }.controlSize(.small) }
                     line
                     row("Search my folders", "Desktop, Documents, Downloads, media") { Toggle("", isOn: $prefs.personalFolders) }.onChange(of: prefs.personalFolders) { search.reindex() }
                     line
@@ -388,22 +411,22 @@ struct WelcomeView: View {
         VStack(spacing: 18) {
             VStack(spacing: 4) {
                 Text("This is Brim").font(.system(size: 26, weight: .semibold)).tracking(-0.4)
-                Text("It lives in the notch.").font(.system(size: 14)).foregroundStyle(.white.opacity(0.55))
+                Text("Your Dock, in islands. Quit and the old one comes back.").font(.system(size: 14)).foregroundStyle(.white.opacity(0.55))
             }
             .modifier(Materialise(hidden: shown < 1, offset: CGSize(width: 0, height: 10)))
             VStack(spacing: 4) {
-                hint(1, "cursorarrow.rays", "Point at the notch", "Music, weather, a timer and your day")
+                hint(1, "cursorarrow.rays", "Point at the pill in the middle", "Music, weather, a timer and your day")
                 hint(2, "magnifyingglass", "Press \(Prefs.shared.searchKey.label)", "Apps, files, sums, or “timer 10 min”")
                 hint(3, "rectangle.on.rectangle", "Hold ⌥ and press Tab", "Every window, by name")
-                hint(4, "tray.and.arrow.down.fill", "Drag a file up here", "It waits on the shelf until you need it")
+                hint(4, "capsule.fill", "Click any island", "Controls, this Mac, and paintings to hang")
             }
             Button { Prefs.shared.welcomed = true; island.open(.today, pin: true) } label: {
                 Text("Take a look").font(.system(size: 13, weight: .semibold)).foregroundStyle(.black.opacity(0.85)).padding(.horizontal, 20).frame(height: 34).background(theme.accent, in: .capsule)
             }
             .buttonStyle(Press()).modifier(Materialise(hidden: shown < 6))
         }
-        .padding(.top, island.notch.height + 18)
-        .frame(width: 480, height: island.notch.height + 330, alignment: .top)
+        .padding(.top, 26)
+        .frame(width: 480, height: 372, alignment: .top)
         .task {
             for i in 1...6 { withAnimation(Motion.settle) { shown = i }; try? await Task.sleep(for: .milliseconds(70)) }
         }

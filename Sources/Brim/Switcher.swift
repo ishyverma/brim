@@ -32,7 +32,7 @@ struct Win: Identifiable, Equatable {
     static let perRow = 5
     var columns: Int { max(3, min(Self.perRow, shown.count)) }
     private var rows: Int { max(1, min(3, (shown.count + Self.perRow - 1) / Self.perRow)) }
-    var size: CGSize { CGSize(width: CGFloat(columns) * (Self.card.width + 8) + 28, height: CGFloat(rows) * (Self.card.height + 8) + 54) }
+    var size: CGSize { CGSize(width: CGFloat(columns) * (Self.card.width + 8) + 28, height: CGFloat(rows) * (Self.card.height + 8) + 62) }
 
     func start() {
         recent = NSWorkspace.shared.frontmostApplication.map { [$0.processIdentifier] } ?? []

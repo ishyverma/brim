@@ -12,7 +12,7 @@ enum Motion {
     }
     /// The island opening under the pointer.
     static var open: Animation { spring(0.42, 0.78) }
-    /// And folding away: no overshoot, or it would dip behind the notch.
+    /// And folding away: no overshoot, or it would dip below its neighbours.
     static var close: Animation { spring(0.34, 1) }
     /// Search and the switcher.
     static var summon: Animation { spring(0.22, 0.92) }
@@ -20,6 +20,7 @@ enum Motion {
     static var move: Animation { spring(0.34, 0.88) }
     static var select: Animation { spring(0.16, 0.95) }
     static var settle: Animation { spring(0.35, 1) }
+    static var magnify: Animation { spring(0.2, 0.85) }
     static var bounce: Animation { spring(0.4, 0.68) }
 }
 

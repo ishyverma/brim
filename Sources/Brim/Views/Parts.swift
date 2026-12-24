@@ -173,7 +173,7 @@ struct Spectrum: NSViewRepresentable {
 
 struct CountdownText: View {
     var size: CGFloat
-    /// Rolling digits are for looking at. Beside the notch they would keep the whole island drawing all day.
+    /// Rolling digits are for looking at. At rest they would keep the whole island drawing all day.
     var rolls = true
     let countdown = Countdown.shared
     @Environment(\.live) private var live

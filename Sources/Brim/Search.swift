@@ -185,7 +185,7 @@ struct Result: Identifiable {
         case .timer(let seconds, let label):
             return [Result(id: "timer", title: label.isEmpty ? "Start a timer" : "Time “\(label)”", subtitle: Countdown.clock(Double(seconds)), icon: .symbol("timer", accent), hint: "Start", isAnswer: true) { Countdown.shared.start(seconds: seconds, label: label) }]
         case .focus(let minutes):
-            return [Result(id: "focus", title: "Focus for \(minutes) minutes", subtitle: "A quiet countdown beside the notch", icon: .symbol("moon.fill", accent), hint: "Start", isAnswer: true) { Countdown.shared.start(seconds: minutes * 60, focus: true) }]
+            return [Result(id: "focus", title: "Focus for \(minutes) minutes", subtitle: "A quiet countdown in the pill", icon: .symbol("moon.fill", accent), hint: "Start", isAnswer: true) { Countdown.shared.start(seconds: minutes * 60, focus: true) }]
         case .todo(let t):
             return [Result(id: "todo", title: t, subtitle: "Add to your to-dos", icon: .symbol("checkmark.circle", accent), hint: "Add", isAnswer: true) { Todos.shared.add(t); Island.shared.announceSoon(.added(t)) }]
         case .event(let title, let start):
@@ -268,13 +268,13 @@ nonisolated enum Icons {
         for p in paths where cached(p) == nil && !Task.isCancelled { _ = now(p) }
     }
     private static func draw(_ path: String) -> NSImage {
-        let source = NSWorkspace.shared.icon(forFile: path), px = 64
+        let source = NSWorkspace.shared.icon(forFile: path), px = 96
         guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: px, pixelsHigh: px, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return source }
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
         source.draw(in: CGRect(x: 0, y: 0, width: px, height: px))
         NSGraphicsContext.restoreGraphicsState()
-        rep.size = CGSize(width: 32, height: 32)
+        rep.size = CGSize(width: 48, height: 48)
         let out = NSImage(size: rep.size)
         out.addRepresentation(rep)
         return out

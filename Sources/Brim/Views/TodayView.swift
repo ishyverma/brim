@@ -39,7 +39,7 @@ struct PlayerCard: View {
                 Button {
                     Prefs.shared.lyrics.toggle(); media.fetchLyrics()
                 } label: { Image(systemName: "quote.bubble.fill").font(.system(size: 12)).foregroundStyle(Prefs.shared.lyrics ? tint : .white.opacity(0.35)).frame(width: 26, height: 26) }
-                    .buttonStyle(Press()).help("Lyrics under the notch. Looks the song up on lrclib.net.").accessibilityLabel("Lyrics")
+                    .buttonStyle(Press()).help("Lyrics in the pill. Looks the song up on lrclib.net.").accessibilityLabel("Lyrics")
             }
             HStack(spacing: 6) {
                 control("backward.fill", 13, "Previous", media.previous)

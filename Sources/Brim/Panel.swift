@@ -2,11 +2,11 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// One clear window across the top of the screen, always there. Opening the island only
+/// One clear window across the bottom of the screen, always there. Opening an island only
 /// redraws inside it, so nothing has to be created when a shortcut is pressed.
 final class Panel: NSPanel {
     static let shared = Panel()
-    static let canvas = CGSize(width: 1180, height: 640)
+    static let canvas = CGSize(width: 1440, height: 660)
     private var monitors: [Any] = []
     private var dragCount = NSPasteboard(name: .drag).changeCount
 
@@ -52,20 +52,18 @@ final class Panel: NSPanel {
 
     private func place() {
         guard let s = Self.screen else { return }
-        if let l = s.auxiliaryTopLeftArea, let r = s.auxiliaryTopRightArea {
-            Island.shared.fit(notch: CGSize(width: r.minX - l.maxX, height: s.safeAreaInsets.top), real: true)
-        } else {
-            Island.shared.fit(notch: CGSize(width: 150, height: max(24, s.frame.maxY - s.visibleFrame.maxY)), real: false)
-        }
-        setFrame(CGRect(x: s.frame.midX - Self.canvas.width / 2, y: s.frame.maxY - Self.canvas.height, width: Self.canvas.width, height: Self.canvas.height), display: true)
+        // The Dock, if it is still there, keeps its place and the bar floats above it.
+        let dock = max(0, s.visibleFrame.minY - s.frame.minY)
+        Island.shared.fit(width: s.frame.width, margin: Demo.isOn || dock < 12 ? 8 : dock + 6)
+        setFrame(CGRect(x: s.frame.minX, y: s.frame.minY, width: s.frame.width, height: Self.canvas.height + dock), display: true)
     }
 
     // MARK: Pointer
 
-    /// The island's outline on screen. Everywhere else the window lets the pointer through.
+    private func local(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x - frame.minX, y: p.y - frame.minY) }
+    /// Everywhere but on an island the window lets the pointer through.
     private func contains(_ p: CGPoint, margin: CGFloat = 0) -> Bool {
-        let s = Island.shared.size
-        return CGRect(x: frame.midX - s.width / 2, y: frame.maxY - s.height, width: s.width, height: s.height + 2).insetBy(dx: -margin, dy: -margin).contains(p)
+        !Room.shared.tucked && Island.shared.isle(at: local(p), margin: margin) != nil
     }
 
     private func watch() {
@@ -88,27 +86,29 @@ final class Panel: NSPanel {
     }
 
     private func moved(_ type: NSEvent.EventType) {
-        let p = NSEvent.mouseLocation, island = Island.shared
-        let inside = contains(p, margin: island.isOpen ? 10 : 0)
-        let through = !contains(p)
-        if ignoresMouseEvents != through, island.surface != .drop { ignoresMouseEvents = through }
+        let p = NSEvent.mouseLocation, at = local(p), island = Island.shared, room = Room.shared
+        let onScreen = frame.contains(p) || (at.x >= 0 && at.x <= frame.width && at.y >= -1 && at.y < frame.height)
+        room.pointer(atEdge: onScreen && at.y <= 2, near: onScreen && at.y < island.margin + Island.barHeight + 26)
+        if ignoresMouseEvents == contains(p), island.surface != .drop { ignoresMouseEvents = !contains(p) }
+        let isle = room.tucked ? nil : island.isle(at: at, margin: island.isOpen ? 10 : 0)
+        AppBar.shared.pointer = isle == .apps ? at.x - island.frames[.apps]!.minX : nil
         switch type {
-        case .leftMouseDragged: dragged(p)
+        case .leftMouseDragged: dragged(p, isle)
         case .leftMouseUp:
+            room.lookSoon()
             if island.surface == .drop { Task { try? await Task.sleep(for: .milliseconds(250)); if island.surface == .drop { island.show(.rest) } } }
-        default: island.pointer(inside: inside)
+        default: island.pointer(on: isle)
         }
     }
 
-    /// A file on its way up the screen makes the island open to catch it.
-    private func dragged(_ p: CGPoint) {
-        let near = abs(p.x - frame.midX) < 260 && p.y > frame.maxY - 110
+    /// A file brought to the pill makes it open to catch it.
+    private func dragged(_ p: CGPoint, _ isle: Isle?) {
         let island = Island.shared
         if island.surface == .drop {
-            if !near, !contains(p, margin: 60) { island.show(.rest) }
+            if !contains(p, margin: 50) { island.show(.rest) }
             return
         }
-        guard near, !island.isOpen else { return }
+        guard isle == .pill, !island.isOpen else { return }
         let board = NSPasteboard(name: .drag)
         guard board.changeCount != dragCount, board.types?.contains(.fileURL) == true else { return }
         ignoresMouseEvents = false
@@ -117,15 +117,19 @@ final class Panel: NSPanel {
 
     private func pressed(_ e: NSEvent) {
         let island = Island.shared
-        if e.type == .rightMouseDown, !island.isOpen {
+        guard let isle = island.isle(at: local(NSEvent.mouseLocation)) else { return }
+        if e.type == .rightMouseDown {
+            // The apps have menus of their own.
+            guard !island.isOpen, isle != .apps else { return }
             let menu = NSMenu()
             menu.addItem(withTitle: "Settings", action: #selector(openSettings), keyEquivalent: "").target = self
+            menu.addItem(withTitle: Prefs.shared.replacesDock ? "Bring Back the Dock" : "Put the Dock Away", action: #selector(toggleDock), keyEquivalent: "").target = self
             menu.addItem(.separator())
             menu.addItem(withTitle: "Quit Brim", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "").target = NSApp
             if let view = contentView { menu.popUp(positioning: nil, at: view.convert(e.locationInWindow, from: nil), in: view) }
             return
         }
-        island.clickedInside()
+        island.clicked(isle)
     }
 
     // MARK: Keys
@@ -168,4 +172,14 @@ final class Panel: NSPanel {
     }
 
     @objc private func openSettings() { Island.shared.open(.settings, pin: true) }
+    @objc private func toggleDock() { Prefs.shared.replacesDock.toggle(); applyDock() }
+    /// The Dock takes a moment to come or go, and the bar then finds its place again.
+    func applyDock() {
+        let away = Prefs.shared.replacesDock
+        Task {
+            await Self.setDock(away: away)
+            for _ in 0..<6 { try? await Task.sleep(for: .milliseconds(500)); place() }
+        }
+    }
+    @concurrent private static func setDock(away: Bool) async { if away { SystemDock.hide() } else { SystemDock.restore() } }
 }

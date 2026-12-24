@@ -3,6 +3,9 @@ import SwiftUI
 
 @main enum Main {
     static func main() {
+        // A second copy that waits for the first to end, to give the Dock back; and a way to ask for that by hand.
+        if let i = CommandLine.arguments.firstIndex(of: "--keep-dock"), i + 1 < CommandLine.arguments.count { return SystemDock.runKeeper(for: CommandLine.arguments[i + 1]) }
+        if CommandLine.arguments.contains("--restore-dock") { return SystemDock.restore() }
         let app = NSApplication.shared
         let delegate = AppDelegate()
         app.delegate = delegate
@@ -13,11 +16,12 @@ import SwiftUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_: Notification) {
-        // Two islands would fight over one notch.
+        // Two bars would sit on top of each other.
         if !Demo.isOn, let id = Bundle.main.bundleIdentifier,
            NSRunningApplication.runningApplications(withBundleIdentifier: id).contains(where: { $0 != .current }) { return NSApp.terminate(nil) }
 
         Theme.shared.start()
+        AppBar.shared.start()
         Panel.shared.show()
         System.shared.start()
         Island.shared.warm()
@@ -29,11 +33,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Switcher.shared.start()
         Search.shared.start()
         Island.shared.connect()
+        System.shared.refresh()
         HotKey.install()
+        if Prefs.shared.replacesDock { Panel.shared.applyDock() } else { SystemDock.restore() }
+        Room.shared.start()
         if !Prefs.shared.welcomed {
             Task { try? await Task.sleep(for: .seconds(0.8)); Island.shared.show(.welcome) }
         }
     }
+
+    func applicationWillTerminate(_: Notification) { if !Demo.isOn { SystemDock.restore() } }
 
     /// Opening Brim again, from Finder or search, brings up its settings.
     func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows _: Bool) -> Bool {
@@ -77,8 +86,12 @@ enum Demo {
                 if Bool.random() { try? await Task.sleep(for: .milliseconds(Int.random(in: 5...120))) }
             }
             try? await Task.sleep(for: .milliseconds(650))
-            let want = island.size, have = SlabView.latest?.bounds.size ?? .zero
-            if abs(want.width - have.width) > 1 || abs(want.height - have.height) > 1 { wrong += 1; print("run \(run) \(name): drawn \(have), should be \(want)") }
+            let frames = island.frames
+            let off = Isle.allCases.filter { i in
+                let want = frames[i]!.size, have = SlabView.drawn[i]?.bounds.size ?? .zero
+                return abs(want.width - have.width) > 1 || abs(want.height - have.height) > 1
+            }
+            if !off.isEmpty { wrong += 1; print("run \(run) \(name): wrong size", off.map { "\($0) drawn \(SlabView.drawn[$0]?.bounds.size ?? .zero) should be \(frames[$0]!.size)" }) }
         }
         print("\(runs - wrong) of \(runs) settled at the right size")
         NSApp.terminate(nil)
@@ -102,7 +115,7 @@ enum Demo {
         for round in 1...2 {
             print("-- round \(round)")
             time("open") { island.open(.today) }; await rest(0.9)
-            for t in [Tab.shelf, .controls, .paintings, .settings, .today] { time("tab " + t.rawValue) { island.open(t) }; await rest(0.6) }
+            for t in [Tab.shelf, .settings, .controls, .vitals, .paintings, .today] { time("tab " + t.rawValue) { island.open(t) }; await rest(0.6) }
             // Changed its mind halfway: the shape has to turn round without a jump.
             time("close") { island.close() }; await rest(0.12); time("reopen") { island.open(.today) }; await rest(0.12); time("close again") { island.close() }; await rest(0.7)
             time("search") { island.toggleSearch() }; await rest(0.4)
@@ -126,9 +139,12 @@ enum Demo {
             if surface == "search" || surface == "tour" { await Search.shared.prepareForDemo() }
             try? await Task.sleep(for: .seconds(1))
             switch surface {
-            case "search": island.show(.search); Search.shared.query = query
+            case "search":
+                island.toggleSearch()
+                for n in 1...query.count { try? await Task.sleep(for: .milliseconds(120)); Search.shared.query = String(query.prefix(n)) }
             case "switcher": Switcher.shared.demo(); island.show(.switcher)
             case "drop": island.show(.drop)
+            case "bar": if let x = value("--pointer").flatMap(Double.init) { AppBar.shared.pointer = x }
             case "welcome": island.show(.welcome)
             case "song": Media.shared.demo(); island.announce(.song)
             case "power": island.announce(.power(charging: true, level: 66))

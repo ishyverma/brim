@@ -4,32 +4,10 @@ struct SearchView: View {
     @Bindable var search = Search.shared
     let island = Island.shared, theme = Theme.shared
 
+    /// The field stays put at the bottom edge and the results rise from it, the best one nearest.
     var body: some View {
+        let _ = island.turn
         VStack(spacing: 0) {
-            HStack(spacing: 11) {
-                Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .semibold)).foregroundStyle(theme.accent)
-                Field(text: $search.query, placeholder: "Apps, files, sums, or “timer 10 min”", size: 19, weight: .medium, isSearch: true, command: key).frame(height: 28)
-                Key("esc")
-            }
-            .padding(.horizontal, 20).frame(height: 50)
-            .padding(.top, island.notch.height)
-
-            VStack(spacing: 0) {
-                // Numbered, not named: a new list redraws the rows it has instead of making new ones.
-                ForEach(Array(search.results.enumerated()), id: \.offset) { i, r in
-                    ResultRow(result: r, on: i == search.selected)
-                        .contentShape(.rect)
-                        .onTapGesture { search.choose(i) }
-                        .onContinuousHover { if case .active = $0, search.selected != i, NSEvent.mouseLocation != Hovering.last { Hovering.last = NSEvent.mouseLocation; search.selected = i } }
-                        .transition(.identity)
-                }
-            }
-            .background(alignment: .top) {
-                if !search.results.isEmpty {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(0.11)).frame(height: Search.rowHeight).offset(y: CGFloat(search.selected) * Search.rowHeight)
-                }
-            }
-            .padding(.horizontal, 10)
             if !search.results.isEmpty {
                 HStack(spacing: 6) {
                     Key("↑↓"); Text("move")
@@ -37,10 +15,32 @@ struct SearchView: View {
                     Spacer()
                     Text(search.indexing ? "Reading file names…" : String(format: "%.1f ms", search.took) + (search.fileCount > 0 ? " for \(search.fileCount.formatted()) files" : "")).monospacedDigit()
                 }
-                .font(.system(size: 11)).foregroundStyle(.white.opacity(0.38)).padding(.horizontal, 20).frame(height: 36)
+                .font(.system(size: 11)).foregroundStyle(.white.opacity(0.38)).padding(.horizontal, 20).frame(height: 40)
             }
+            VStack(spacing: 0) {
+                // Numbered, not named: a new list redraws the rows it has instead of making new ones.
+                ForEach(Array(search.results.enumerated().reversed()), id: \.offset) { i, r in
+                    ResultRow(result: r, on: i == search.selected)
+                        .contentShape(.rect)
+                        .onTapGesture { search.choose(i) }
+                        .onContinuousHover { if case .active = $0, search.selected != i, NSEvent.mouseLocation != Hovering.last { Hovering.last = NSEvent.mouseLocation; search.selected = i } }
+                        .transition(.identity)
+                }
+            }
+            .background(alignment: .bottom) {
+                if !search.results.isEmpty {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.white.opacity(0.11)).frame(height: Search.rowHeight).offset(y: -CGFloat(search.selected) * Search.rowHeight)
+                }
+            }
+            .padding(.horizontal, 10)
+            HStack(spacing: 11) {
+                Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .semibold)).foregroundStyle(theme.accent)
+                Field(text: $search.query, placeholder: "Apps, files, sums, or “timer 10 min”", size: 19, weight: .medium, isSearch: true, command: key).frame(height: 28)
+                Key("esc")
+            }
+            .padding(.horizontal, 20).frame(height: 58)
         }
-        .frame(width: Island.panelWidth, height: island.notch.height + search.height, alignment: .top)
+        .frame(width: Island.panelWidth, height: search.height, alignment: .bottom)
     }
 
     /// Rows moving under a still pointer should not steal the selection.
@@ -48,8 +48,8 @@ struct SearchView: View {
 
     private func key(_ s: Selector) -> Bool {
         switch s {
-        case #selector(NSResponder.moveDown(_:)), #selector(NSResponder.insertTab(_:)): search.move(1)
-        case #selector(NSResponder.moveUp(_:)), #selector(NSResponder.insertBacktab(_:)): search.move(-1)
+        case #selector(NSResponder.moveUp(_:)), #selector(NSResponder.insertTab(_:)): search.move(1)
+        case #selector(NSResponder.moveDown(_:)), #selector(NSResponder.insertBacktab(_:)): search.move(-1)
         case #selector(NSResponder.insertNewline(_:)): search.choose(reveal: NSEvent.modifierFlags.contains(.command))
         case #selector(NSResponder.cancelOperation(_:)): island.close()
         default:
@@ -92,9 +92,10 @@ private struct ResultRow: View {
 }
 
 struct SwitcherView: View {
-    let switcher = Switcher.shared, island = Island.shared, theme = Theme.shared
+    let switcher = Switcher.shared, theme = Theme.shared
     @Namespace private var ns
     var body: some View {
+        let _ = Island.shared.turn
         VStack(spacing: 0) {
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(Switcher.card.width), spacing: 8), count: switcher.columns), spacing: 8) {
                 ForEach(Array(switcher.shown.enumerated()), id: \.offset) { i, w in
@@ -117,8 +118,8 @@ struct SwitcherView: View {
             .font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.4)).padding(.horizontal, 8).frame(height: 36)
         }
         .padding(.horizontal, 14).padding(.bottom, 6)
-        .padding(.top, island.notch.height + 4)
-        .frame(width: switcher.size.width, height: island.notch.height + switcher.size.height)
+        .padding(.top, 14)
+        .frame(width: switcher.size.width, height: switcher.size.height)
     }
     private func card(_ i: Int, _ w: Win) -> some View {
         VStack(spacing: 7) {

@@ -91,10 +91,16 @@ nonisolated enum PaletteReader {
     static let shared = Theme()
     private(set) var palette = Palette.fallback
     var accent: Color { palette.accent }
+    /// What the islands are made of: nearly black, with a breath of the wallpaper.
+    private(set) var body = Color(red: 0.05, green: 0.06, blue: 0.09)
+    private(set) var glow: NSImage?
+    /// The wallpaper itself, small, for its own island.
+    private(set) var picture: NSImage?
     @ObservationIgnored private var current: URL?
     @ObservationIgnored private var modified: Date?
 
     func start() {
+        glow = Glow.draw(palette)
         refresh()
         let centre = NSWorkspace.shared.notificationCenter
         centre.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { _ in
@@ -114,9 +120,20 @@ nonisolated enum PaletteReader {
         current = url; modified = date
         Task {
             guard let p = await Self.read(url) else { return }
-            withAnimation(.easeInOut(duration: 0.8)) { palette = p }
+            let small = await Self.shrink(url)
+            let light = Glow.draw(p)
+            withAnimation(.easeInOut(duration: 0.8)) { glow = light; palette = p; body = Self.body(p); picture = small }
         }
     }
 
     @concurrent private static func read(_ url: URL) async -> Palette? { PaletteReader.read(url: url) }
+
+    private static func body(_ p: Palette) -> Color {
+        Color(nsColor: NSColor(p.colors[1]).usingColorSpace(.sRGB)?.blended(withFraction: 0.7, of: .black) ?? .black)
+    }
+    @concurrent private static func shrink(_ url: URL) async -> NSImage? {
+        guard let s = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let i = CGImageSourceCreateThumbnailAtIndex(s, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 200] as CFDictionary) else { return nil }
+        return NSImage(cgImage: i, size: CGSize(width: i.width / 2, height: i.height / 2))
+    }
 }

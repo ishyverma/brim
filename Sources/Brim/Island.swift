@@ -2,19 +2,35 @@ import AppKit
 import Observation
 import SwiftUI
 
+/// The islands, in their order across the screen.
+enum Isle: Int, CaseIterable, Identifiable { case stats, status, pill, apps, art; var id: Int { rawValue } }
+
 enum Tab: String, CaseIterable, Identifiable {
-    case today, shelf, controls, paintings, settings
+    case today, shelf, settings, controls, vitals, paintings
     var id: String { rawValue }
-    var symbol: String {
-        switch self { case .today: "sun.horizon.fill"; case .shelf: "tray.full.fill"; case .controls: "slider.horizontal.3"; case .paintings: "photo.artframe"; case .settings: "gearshape.fill" }
+    /// These three share the pill, side by side.
+    static let inPill: [Tab] = [.today, .shelf, .settings]
+    /// The island each one unfolds from.
+    var home: Isle {
+        switch self { case .today, .shelf, .settings: .pill; case .controls: .status; case .vitals: .stats; case .paintings: .art }
     }
-    var name: String { rawValue.capitalized }
-    var height: CGFloat {
-        switch self { case .today: 336; case .shelf: 216; case .controls: 310; case .paintings: 356; case .settings: 364 }
+    var symbol: String {
+        switch self { case .today: "sun.horizon.fill"; case .shelf: "tray.full.fill"; case .controls: "slider.horizontal.3"; case .vitals: "cpu"; case .paintings: "photo.artframe"; case .settings: "gearshape.fill" }
+    }
+    var name: String { self == .vitals ? "This Mac" : rawValue.capitalized }
+    var size: CGSize {
+        switch self {
+        case .today: CGSize(width: 664, height: 382)
+        case .shelf: CGSize(width: 664, height: 262)
+        case .settings: CGSize(width: 664, height: 410)
+        case .controls: CGSize(width: 372, height: 340)
+        case .vitals: CGSize(width: 516, height: 222)
+        case .paintings: CGSize(width: 664, height: 356)
+        }
     }
 }
 
-/// Something worth a glance: it drops just below the notch, then goes.
+/// Something worth a glance: the pill shows it for a moment.
 enum Notice: Equatable {
     case song
     case power(charging: Bool, level: Int)
@@ -33,10 +49,11 @@ enum Surface: Equatable {
     static let shared = Island()
     private(set) var surface = Surface.rest
     private(set) var tab = Tab.today
-    /// The pointer is on the resting island, which swells to say it noticed.
-    private(set) var nudged = false
-    private(set) var notch = CGSize(width: 190, height: 32)
-    private(set) var hasNotch = true
+    /// The island under the pointer, which swells to say it noticed.
+    private(set) var nudged: Isle?
+    /// The screen's width, and how far the bar floats above its bottom edge, or above the Dock if that stays.
+    private(set) var width: CGFloat = 1440
+    private(set) var margin: CGFloat = 8
     /// Clicked open, so it stays until dismissed.
     private(set) var pinned = false
     var typing = false
@@ -54,44 +71,98 @@ enum Surface: Equatable {
 
     // MARK: Size
 
-    var wing: CGFloat {
-        if Countdown.shared.run != nil { return 60 }
-        if Media.shared.track != nil && Media.shared.isPlaying { return 40 }
-        let p = Prefs.shared
-        return p.left == .none && p.right == .none ? 0 : 56
-    }
+    static let barHeight: CGFloat = 44, gap: CGFloat = 8
+
+    /// The pill at rest: a song, a timer, or the time.
+    enum Resting { case clock, song, timer }
+    var resting: Resting { Countdown.shared.run != nil ? .timer : Media.shared.track != nil && Media.shared.isPlaying ? .song : .clock }
 
     var lyric: String? {
-        guard surface == .rest, Prefs.shared.lyrics, Media.shared.isPlaying else { return nil }
+        guard Prefs.shared.lyrics, Media.shared.isPlaying else { return nil }
         return Media.shared.line
     }
 
-    var size: CGSize {
-        switch surface {
-        case .rest:
-            let base = CGSize(width: notch.width + wing * 2, height: notch.height)
-            let grow: CGFloat = nudged ? 6 : 0
-            if let lyric { return CGSize(width: max(base.width, min(Self.width(of: lyric, 13) + 44, 560)) + grow, height: base.height + 27 + grow / 2) }
-            return CGSize(width: base.width + grow, height: base.height + grow / 2)
-        case .notice(let n):
-            return CGSize(width: max(notch.width + 130, min(Self.width(of: NoticeView.text(n).joined(separator: "  "), 13) + 116, 520)), height: notch.height + 42)
-        case .panel(let t): return CGSize(width: Self.panelWidth, height: notch.height + t.height)
-        case .search: return CGSize(width: Self.panelWidth, height: notch.height + Search.shared.height)
-        case .switcher: return CGSize(width: Switcher.shared.size.width, height: notch.height + Switcher.shared.size.height)
-        case .drop: return CGSize(width: 400, height: notch.height + 132)
-        case .welcome: return CGSize(width: 480, height: notch.height + 330)
+    private var pillWidth: CGFloat {
+        switch resting {
+        case .clock: return 184
+        case .timer: return 168
+        case .song:
+            let t = Media.shared.track
+            return max(200, min(lyric.map { Self.width(of: $0, 13) + 92 } ?? Self.width(of: (t?.title ?? "") + "  " + (t?.artist ?? ""), 13) + 100, 320))
         }
     }
-    var radius: CGFloat {
-        switch surface { case .rest: lyric == nil ? 11 : 16; case .notice: 20; default: 30 }
+
+    /// How far apart the icons sit. Many apps move closer together before they run out of screen.
+    var pitch: CGFloat {
+        let n = CGFloat(AppBar.shared.items.count + 2)
+        return max(26, min(39, (width / 2 - 92 - 68 - Self.gap * 4 - 12) / n))
     }
+    private func restWidth(_ i: Isle) -> CGFloat {
+        switch i {
+        case .stats: 214
+        case .status: 24 + (resting == .clock ? 0 : 112) + (Weather.shared.report == nil ? 0 : 54) + 26 + (System.shared.battery == nil ? 0 : 66)
+        case .pill: pillWidth
+        case .apps: CGFloat(AppBar.shared.items.count + 2) * pitch + 23
+        case .art: 62
+        }
+    }
+
+    /// The island that is open now, and how big it is.
+    private var open: (isle: Isle, size: CGSize)? {
+        switch surface {
+        case .rest: nil
+        case .notice(let n): (.pill, CGSize(width: max(200, min(Self.width(of: NoticeView.text(n).joined(separator: "  "), 13) + 108, 520)), height: Self.barHeight))
+        case .panel(let t): (t.home, t.size)
+        case .search: (.pill, CGSize(width: Self.panelWidth, height: Search.shared.height))
+        case .switcher: (.pill, Switcher.shared.size)
+        case .drop: (.pill, CGSize(width: 400, height: 150))
+        case .welcome: (.pill, CGSize(width: 480, height: 372))
+        }
+    }
+
+    /// Where every island is when none is open. The pill has the middle of the screen; the others line up beside it.
+    var rest: [Isle: CGRect] { arrange(nil) }
+    /// Where every island is now, measured from the bottom left. The open one takes the room it needs and its neighbours move over.
+    var frames: [Isle: CGRect] { arrange(open) }
+
+    private func arrange(_ open: (isle: Isle, size: CGSize)?) -> [Isle: CGRect] {
+        var out: [Isle: CGRect] = [:]
+        func place(from start: Isle, _ width: (Isle) -> CGFloat, limit: Bool) {
+            for step in [-1, 1] {
+                var last = out[start]!, i = start.rawValue + step
+                while let isle = Isle(rawValue: i) {
+                    let w = width(isle)
+                    var x = step < 0 ? last.minX - Self.gap - w : last.maxX + Self.gap
+                    // Only as far as it has to.
+                    if limit, let home = out[isle] { x = step < 0 ? min(home.minX, x) : max(home.minX, x) }
+                    out[isle] = CGRect(x: x, y: margin, width: w, height: Self.barHeight)
+                    last = out[isle]!; i += step
+                }
+            }
+        }
+        let pill = restWidth(.pill)
+        out[.pill] = CGRect(x: (width - pill) / 2, y: margin, width: pill, height: Self.barHeight)
+        place(from: .pill, restWidth, limit: false)
+        guard let open, let home = out[open.isle] else { return out }
+        let x = min(max(home.midX - open.size.width / 2, 10), width - 10 - open.size.width)
+        out[open.isle] = CGRect(origin: CGPoint(x: x, y: margin), size: open.size)
+        place(from: open.isle, restWidth, limit: true)
+        return out
+    }
+
+    var openIsle: Isle? { open?.isle }
+    var size: CGSize { frames[open?.isle ?? .pill]!.size }
     var isOpen: Bool { switch surface { case .rest, .notice: false; default: true } }
 
     private static func width(of s: String, _ size: CGFloat) -> CGFloat {
         (s as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size, weight: .semibold)]).width.rounded(.up)
     }
 
-    func fit(notch size: CGSize, real: Bool) { notch = size; hasNotch = real }
+    func fit(width w: CGFloat, margin m: CGFloat) {
+        guard w != width || m != margin else { return }
+        withAnimation(Motion.open) { width = w; margin = m }
+        lookAgain(Motion.open)
+    }
 
     // MARK: Moving between surfaces
 
@@ -100,22 +171,25 @@ enum Surface: Equatable {
         dismissing?.cancel(); leaving?.cancel(); hover?.cancel()
         let quick = next == .search || next == .switcher || surface == .search || surface == .switcher
         let motion = animation ?? (quick ? Motion.summon : next == .rest ? Motion.close : Motion.open)
-        withAnimation(motion) { surface = next; nudged = false }
+        withAnimation(motion) { surface = next; nudged = nil }
         lookAgain(motion)
         if next == .rest { pinned = false; typing = false }
         Panel.shared.surfaceChanged()
+        Room.shared.surfaceChanged()
     }
 
     func open(_ t: Tab, pin: Bool = false) {
         if pin { pinned = true }
-        if case .panel = surface {
-            guard t != tab else { return }
+        if case .panel(let now) = surface, now.home == t.home {
+            guard t != now else { return }
             withAnimation(Motion.move) { tab = t; surface = .panel(t) }
             lookAgain(Motion.move)
             Panel.shared.surfaceChanged()
         } else {
-            tab = t
+            if t.home == .pill { tab = t }
+            let stay = pinned
             show(.panel(t))
+            pinned = stay || pin
         }
         if t == .controls { System.shared.refresh() }
         if t == .settings { Switcher.shared.checkPermissions() }
@@ -128,7 +202,7 @@ enum Surface: Equatable {
             for step in 1...Tab.allCases.count { warmth = step; try? await Task.sleep(for: .milliseconds(150)) }
         }
     }
-    func isWarm(_ t: Tab) -> Bool { t == tab || Tab.allCases.firstIndex(of: t)! < warmth }
+    func isWarm(_ t: Tab) -> Bool { surface == .panel(t) || Tab.allCases.firstIndex(of: t)! < warmth }
 
     /// Observation speaks up before a value changes. When two animated changes land in one turn, SwiftUI can
     /// answer the second by drawing the first, read the old value, and hear nothing more. Looking again a
@@ -147,28 +221,18 @@ enum Surface: Equatable {
 
     // MARK: The pointer
 
-    func pointer(inside: Bool) {
-        if inside {
-            leaving?.cancel(); leaving = nil
-            switch surface {
-            case .rest, .notice:
-                guard Prefs.shared.opensOnHover || surface != .rest, hover == nil || hover!.isCancelled else { return }
-                if surface == .rest {
-                    withAnimation(Motion.bounce) { nudged = true }
-                    NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
-                }
-                hover = Task {
-                    // Long enough that a pointer on its way to the menus does not set it off.
-                    try? await Task.sleep(for: .milliseconds(140))
-                    guard !Task.isCancelled else { return }
-                    hover = nil
-                    open(.today)
-                }
-            default: break
-            }
-        } else {
-            hover?.cancel(); hover = nil
-            if nudged { withAnimation(Motion.close) { nudged = false } }
+    /// Which island a point is on, measured from the bottom left like the frames.
+    func isle(at p: CGPoint, margin m: CGFloat = 0) -> Isle? {
+        let f = frames
+        if let o = open?.isle, f[o]!.insetBy(dx: -m, dy: -m).contains(p) { return o }
+        return Isle.allCases.first { f[$0]!.contains(p) }
+    }
+
+    func pointer(on isle: Isle?) {
+        let over = isle != nil && isle == open?.isle
+        if isOpen {
+            nudged = nil
+            if over { leaving?.cancel(); leaving = nil; return }
             guard case .panel = surface, !pinned, !typing, leaving == nil else { return }
             leaving = Task {
                 try? await Task.sleep(for: .milliseconds(260))
@@ -176,20 +240,37 @@ enum Surface: Equatable {
                 guard !Task.isCancelled else { return }
                 show(.rest)
             }
+            return
+        }
+        if isle != nudged {
+            withAnimation(isle == nil ? Motion.close : Motion.bounce) { nudged = isle }
+            hover?.cancel(); hover = nil
+            guard isle == .pill, Prefs.shared.opensOnHover else { return }
+            hover = Task {
+                // Long enough that a pointer on its way somewhere else does not set it off.
+                try? await Task.sleep(for: .milliseconds(190))
+                guard !Task.isCancelled else { return }
+                hover = nil
+                open(.today)
+            }
         }
     }
 
-    func clickedInside() {
-        switch surface {
-        case .rest, .notice: open(.today, pin: true)
-        case .panel: pinned = true
-        default: break
+    func clicked(_ isle: Isle) {
+        if isle == openIsle, isOpen { pinned = true; return }
+        switch isle {
+        case .stats: open(.vitals, pin: true)
+        case .status: open(.controls, pin: true)
+        case .pill: open(.today, pin: true)
+        case .art: open(.paintings, pin: true)
+        case .apps: if isOpen { show(.rest) }
         }
     }
     func clickedOutside() {
         switch surface {
         case .panel, .search, .drop: show(.rest)
         case .switcher: Switcher.shared.cancel()
+        case .welcome: Prefs.shared.welcomed = true; show(.rest)
         default: break
         }
     }
@@ -217,6 +298,7 @@ enum Surface: Equatable {
         RunLoop.main.add(t, forMode: .common)
     }
     private func lookAhead() {
+        System.shared.refresh()
         Weather.shared.refresh()
         guard let e = Agenda.shared.next else { return }
         let minutes = Int((e.start.timeIntervalSinceNow / 60).rounded(.up))

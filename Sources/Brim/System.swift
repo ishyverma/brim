@@ -159,8 +159,7 @@ enum Private {
     private(set) var freeGB = 0.0
     private(set) var cpuHistory = [Double](repeating: 0, count: 40)
     private(set) var netHistory = [Double](repeating: 0, count: 40)
-    /// The same two, in steps of five percent, for the small rings beside the notch. They change seldom, so
-    /// a resting island is seldom redrawn.
+    /// The same two in whole percents, for the bar.
     private(set) var restingCPU = 0.0
     private(set) var restingMemory = 0.0
     @ObservationIgnored private var closely = 0
@@ -182,7 +181,7 @@ enum Private {
         schedule()
     }
     private func schedule() {
-        let every: Double? = closely > 0 ? 2 : glancing > 0 ? 6 : nil
+        let every: Double? = closely > 0 ? 2 : glancing > 0 ? 5 : nil
         guard every != timer?.timeInterval else { return }
         timer?.invalidate(); timer = nil
         guard let every else { ticks = nil; bytes = nil; return }
@@ -231,7 +230,7 @@ enum Private {
             down = Double(d - last.down) / s; up = Double(u - last.up) / s
         }
         bytes = (d, u, .now)
-        let steps = (cpu: (cpu * 20).rounded() / 20, memory: (memory * 20).rounded() / 20)
+        let steps = (cpu: (cpu * 100).rounded() / 100, memory: (memory * 100).rounded() / 100)
         if steps.cpu != restingCPU { restingCPU = steps.cpu }
         if steps.memory != restingMemory { restingMemory = steps.memory }
         cpuHistory.removeFirst(); cpuHistory.append(cpu)
