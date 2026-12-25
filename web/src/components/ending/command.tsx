@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+import { Morph } from "@/components/shared/morph";
+
 const COMMAND = "git clone https://github.com/ishyverma/brim && cd brim && ./build.sh install";
 
 export function Command() {
@@ -26,9 +28,11 @@ export function Command() {
       <button
         type="button"
         onClick={copy}
-        className="h-11 shrink-0 press rounded-full bg-lamp px-6 font-bold text-bark-deep"
+        className="h-11 w-27 shrink-0 press rounded-full bg-lamp font-bold text-bark-deep"
       >
-        <span aria-live="polite">{copied ? "Copied" : "Copy"}</span>
+        <span aria-live="polite">
+          <Morph>{copied ? "Copied" : "Copy"}</Morph>
+        </span>
       </button>
     </div>
   );

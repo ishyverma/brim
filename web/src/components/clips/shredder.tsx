@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 
+import { Morph } from "@/components/shared/morph";
 import { useReduced } from "@/lib/use-media";
 import { cn } from "@/lib/utils";
 
@@ -120,7 +121,9 @@ export function Shredder() {
       >
         <span aria-hidden="true" className="absolute inset-x-6 top-0 h-1.5 rounded-b-full bg-bark-deep" />
         <p aria-live="polite" className="font-semibold">
-          {state === "full" ? "3 things copied" : state === "running" ? "Quitting" : "Brim has quit"}
+          <Morph by="words">
+            {state === "full" ? "3 things copied" : state === "running" ? "Quitting" : "Brim has quit"}
+          </Morph>
         </p>
         <button
           type="button"
@@ -128,7 +131,7 @@ export function Shredder() {
           onClick={state === "empty" ? again : shred}
           className="h-12 press rounded-full bg-lamp px-6 font-bold text-bark-deep disabled:opacity-60"
         >
-          {state === "empty" ? "Copy them again" : "Quit Brim"}
+          <Morph by="words">{state === "empty" ? "Copy them again" : "Quit Brim"}</Morph>
         </button>
       </div>
       <div aria-hidden="true" className="relative h-56 overflow-hidden">
