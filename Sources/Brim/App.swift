@@ -305,7 +305,12 @@ enum Demo {
             case "keys":
                 island.toggleSearch(); try? await Task.sleep(for: .seconds(0.5)); print("search has keyboard:", Panel.shared.isKeyWindow, Panel.shared.firstResponder is NSText)
                 island.close(); try? await Task.sleep(for: .seconds(0.6)); print("after closing:", Panel.shared.isKeyWindow); NSApp.terminate(nil)
-            case let s?: if let tab = Tab(rawValue: s) { island.open(tab) }
+            case let s?:
+                if let tab = Tab(rawValue: s) { island.open(tab) }
+                // One after another: --then notes,music --gap 0.2
+                for t in (value("--then") ?? "").split(separator: ",").map(String.init) {
+                    try? await Task.sleep(for: .seconds((Double(value("--gap") ?? "") ?? 0.8) * slow)); if let t = Tab(rawValue: t) { island.open(t) } else { island.close() }
+                }
             case nil: break
             }
         }
