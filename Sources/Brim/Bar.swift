@@ -488,7 +488,7 @@ final class CardView: BodyView {
     func show(_ next: FaceView, at f: CGRect, from isle: CGRect?, way: CGFloat = 0, _ glide: Glide?, quick: Bool) {
         let turns = isUp && face != nil
         going?.cancel(); going = nil
-        layer?.removeAnimation(forKey: "gone")
+        layer?.removeAnimation(forKey: "gone"); alphaValue = 1
         if !isUp {
             isUp = true
             if blob.isHidden {
@@ -532,7 +532,8 @@ final class CardView: BodyView {
         going = Task {
             try? await Task.sleep(for: .seconds((isle == nil ? 0.12 : 0.32) * Demo.slow))
             guard !Task.isCancelled else { return }
-            blob.isHidden = true; layer?.removeAnimation(forKey: "gone")
+            // All of it: the body has gone, and its thin edge would be left standing.
+            blob.isHidden = true; alphaValue = 0; layer?.removeAnimation(forKey: "gone")
         }
     }
     func mistake(_ want: (face: Face, frame: CGRect)?) -> String? {
