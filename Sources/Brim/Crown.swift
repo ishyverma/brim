@@ -609,7 +609,7 @@ final class CrownView: NSView {
         case .menu(let m): if !fromMouse { open(.menu(m)) }
         case .rest: if !fromMouse { open(.rest) }
         case .tab(let t): if spot == .tab(t) { close() } else { open(.tab(t)) }
-        case .brim: close(); if let n = extras.cells.firstIndex(of: c) { extras.mark(n, strong: true); MenuBarItem.shared.pop(at: CGPoint(x: extras.places[n].minX, y: line - 6), in: self); extras.mark(nil) }
+        case .brim: if !fromMouse { open(.brim) }
         case .fold: close(); Prefs.shared.showsExtras.toggle()
         case .extra(let id): close(); if let x = Extras.shared.items.first(where: { $0.id == id }) { tap(x.ref) }
         }
@@ -648,8 +648,7 @@ final class CrownView: NSView {
     override func rightMouseDown(with e: NSEvent) {
         let p = convert(e.locationInWindow, from: nil)
         guard isle(at: p) != nil else { return }
-        close()
-        MenuBarItem.shared.pop(at: p, in: self)
+        if spot == .brim { close() } else { open(.brim) }
     }
     override func scrollWheel(with e: NSEvent) {
         let p = convert(e.locationInWindow, from: nil), d = e.scrollingDeltaY * (e.hasPreciseScrollingDeltas ? 1 : 10)
