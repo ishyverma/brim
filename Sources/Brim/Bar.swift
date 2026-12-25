@@ -59,8 +59,10 @@ final class Bar: NSView {
 
     /// Moves everything to where it belongs now. Nothing here waits, measures text or lays out a panel twice.
     func apply(_ wanted: Glide?) {
-        let island = Island.shared, old = island.frames, glide = isSettled ? wanted : nil
+        let island = Island.shared, old = island.frames, last = island.card
         island.arrange()
+        // One card open and another asked for: a page turns, and everything keeps to its pace.
+        let turns = card.isUp && last != nil && island.card != nil && last?.face != island.card?.face, glide = isSettled ? turns ? Motion.turning : wanted : nil
         CATransaction.begin(); CATransaction.setDisableActions(true)
         ground.frame = CGRect(origin: .zero, size: island.canvas)
         let content = island.openFace.map(self.face)
@@ -76,7 +78,8 @@ final class Bar: NSView {
             isle.place(f, home: home, face: isPill ? content : nil, covered: island.card.map { $0.grows && $0.root == w } ?? false, glide: held ? nil : glide)
         }
         if let c = island.card {
-            card.show(face(c.face), at: c.frame, from: c.grows ? old[c.root] ?? island.homes[c.root] : nil, glide, quick: c.face == .search || c.face == .switcher)
+            let way: CGFloat = turns ? ((island.homes[c.from]?.midX ?? 0) - (last.flatMap { island.homes[$0.from]?.midX } ?? 0)).sign(of: 1) : 0
+            card.show(face(c.face), at: c.frame, from: c.grows ? old[c.root] ?? island.homes[c.root] : nil, way: way, glide, quick: c.face == .search || c.face == .switcher)
             card.from = c.grows ? c.root : nil
         } else { card.hide(into: card.from.flatMap { island.frames[$0] }, glide) }
         card.layer?.zPosition = 5; tip.layer?.zPosition = 6
@@ -473,8 +476,10 @@ final class CardView: BodyView {
     func paint() { depths.paint() }
     func park(_ v: FaceView) { v.show(false); pages.addSubview(v) }
 
-    /// `isle` is the island it grows out of, if there is one.
-    func show(_ next: FaceView, at f: CGRect, from isle: CGRect?, _ glide: Glide?, quick: Bool) {
+    /// `isle` is the island it grows out of, if there is one. `way` is 1 when this card belongs to the right of the one
+    /// that is up, and -1 to the left: the new page comes from that side and pushes the old one out at the other.
+    func show(_ next: FaceView, at f: CGRect, from isle: CGRect?, way: CGFloat = 0, _ glide: Glide?, quick: Bool) {
+        let turns = isUp && face != nil
         going?.cancel(); going = nil
         layer?.removeAnimation(forKey: "gone")
         if !isUp {
