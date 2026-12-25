@@ -294,6 +294,23 @@ private nonisolated enum Radio {
 /// What the battery's own chip says.
 nonisolated struct BatteryFacts: Equatable, Sendable {
     var cycles: Int?, health: Int?, watts: Double?, saving = false
+    /// What macOS says itself. It measures this in a way of its own, so working it out would give another figure than its
+    /// settings do. It changes over months, and is asked for once.
+    private actor Known { static let shared = Known(); var health: Int?
+        func ask() -> Int? {
+            if let health { return health }
+            let p = Process(), out = Pipe()
+            p.executableURL = URL(fileURLWithPath: "/usr/sbin/system_profiler"); p.arguments = ["SPPowerDataType", "-json"]
+            p.standardOutput = out; p.standardError = FileHandle.nullDevice
+            guard (try? p.run()) != nil else { return nil }
+            let data = out.fileHandleForReading.readDataToEndOfFile()
+            p.waitUntilExit()
+            guard let m = String(decoding: data, as: UTF8.self).firstMatch(of: /health_maximum_capacity"\s*:\s*"(\d+)/) else { return nil }
+            health = Int(m.1)
+            return health
+        }
+    }
+    private static func health() async -> Int? { await Known.shared.ask() }
     @concurrent static func read() async -> BatteryFacts {
         var f = BatteryFacts(saving: ProcessInfo.processInfo.isLowPowerModeEnabled)
         let s = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSmartBattery"))
@@ -301,7 +318,7 @@ nonisolated struct BatteryFacts: Equatable, Sendable {
         defer { IOObjectRelease(s) }
         func value(_ k: String) -> Int? { IORegistryEntryCreateCFProperty(s, k as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() as? Int }
         f.cycles = value("CycleCount")
-        if let most = value("AppleRawMaxCapacity") ?? value("NominalChargeCapacity"), let made = value("DesignCapacity"), made > 0 { f.health = min(100, most * 100 / made) }
+        f.health = await Self.health()
         if let mv = value("Voltage"), let ma = value("Amperage") { f.watts = abs(Double(mv) * Double(Int64(truncatingIfNeeded: ma))) / 1e6 }
         return f
     }
