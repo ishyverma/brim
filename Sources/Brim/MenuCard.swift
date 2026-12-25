@@ -9,7 +9,7 @@ final class MenuCard: BodyView {
     private(set) var on: Int?
     var opened: Int?
     /// Which of the menus along the top this is.
-    var owner: Int?
+    var owner: CrownView.Spot?
     private(set) var isUp = false
     private var rows: [CGRect] = [], full = CGSize.zero, offset: CGFloat = 0
     private var words = CALayer()

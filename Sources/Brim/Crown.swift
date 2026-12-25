@@ -221,7 +221,7 @@ final class StripIsle: BodyView {
 
 /// Draws the strip and everything that hangs from it.
 final class CrownView: NSView {
-    enum Spot: Equatable { case menu(Int), rest, tab(Tab) }
+    enum Spot: Equatable { case menu(Int), rest, extra(String), brim, tab(Tab) }
     private(set) var spot: Spot?
     private let ground = CALayer()
     private lazy var left = StripIsle(on: ground)
@@ -389,7 +389,7 @@ final class CrownView: NSView {
 
     private func anchor(_ s: Spot) -> (StripIsle, Int)? {
         for i in [left, extras, lights] {
-            if let n = i.cells.firstIndex(where: { c in switch (c.kind, s) { case (.menu(let a), .menu(let b)): a == b; case (.rest, .rest): true; case (.tab(let a), .tab(let b)): a == b; default: false } }) { return (i, n) }
+            if let n = i.cells.firstIndex(where: { c in switch (c.kind, s) { case (.menu(let a), .menu(let b)): a == b; case (.extra(let a), .extra(let b)): a == b; case (.rest, .rest), (.brim, .brim): true; case (.tab(let a), .tab(let b)): a == b; default: false } }) { return (i, n) }
         }
         // A page reached from another card stays under the clock.
         if case .tab = s { return (lights, lights.cells.count - 1) }
@@ -407,13 +407,13 @@ final class CrownView: NSView {
         switch s {
         case .menu(let m):
             closeCard()
-            if let known = Menus.shared.entries(m) { showMenu(known, under: place, moved: was != nil) }
-            // Shown at once from memory, and put right a moment later if something has changed.
-            Task {
-                let fresh = await Menus.shared.load(m)
-                guard spot == s else { return }
-                if menus[0].isUp, menus[0].owner == m { menus[0].renew(fresh) } else { showMenu(fresh, under: place, moved: was != nil) }
-            }
+            hang(Menus.shared.entries(m), under: place, moved: was != nil) { await Menus.shared.load(m) }
+        case .extra(let id):
+            closeCard()
+            hang(Extras.shared.known[id], under: place, moved: was != nil) { await Extras.shared.load(id) }
+        case .brim:
+            closeCard()
+            showMenu(MenuBarItem.shared.lines, under: place, moved: was != nil)
         case .rest:
             closeCard()
             // The menus that did not fit, each as a line with its own list.
@@ -492,7 +492,7 @@ final class CrownView: NSView {
         if isMenu { track(p) }
         last = p
     }
-    private var isMenu: Bool { switch spot { case .menu, .rest: true; default: false } }
+    private var isMenu: Bool { switch spot { case .menu, .rest, .extra, .brim: true; default: false } }
 
     // MARK: Inside a menu
 
