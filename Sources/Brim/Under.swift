@@ -62,17 +62,26 @@ enum Paper {
     }
 }
 
-/// Lies between the Dock and the bar.
+/// Lies between the Dock and the bar, and cannot be seen.
 ///
-/// The Dock stays where it is, below the bar and in the same place, because only the Dock can tell every app where its
-/// windows end. This keeps it from being seen or touched between the islands: it shows the piece of wallpaper that would
-/// be there. Where a window hangs that low, it is a tray in the islands' colour.
+/// The Dock stays on, because only the Dock can tell every app where its windows end. It is small enough to lie wholly
+/// behind the apps on the bar. This keeps the pointer from it, or it would name its apps. Only while an open card has pushed
+/// the apps aside is there something to hide: then the few points that have come bare show the wallpaper.
 final class Lining: NSPanel {
     static let shared = Lining()
     private let picture = CALayer(), tray = CALayer(), shadows = CALayer()
     private var above: [(rect: CGRect, front: Bool)] = []
     var paper: CGImage? { didSet { if paper !== oldValue { dress() } } }
     private var dock = CGRect.zero, isBusy = false
+    /// Where the Dock was when it was last looked for.
+    var under: CGRect { dock }
+    /// An island is rounder than the Dock, so its last few points hide less than the Dock's whole height.
+    static let ends: CGFloat = 14
+    /// Where the Dock is drawn, across the screen.
+    private(set) var span: ClosedRange<CGFloat>?
+    /// The parts of that which nothing of the bar lies over.
+    private var bare: [ClosedRange<CGFloat>] = [], bareSoon: Task<Void, Never>?
+    private let patches = CALayer(), cut = CALayer()
     /// The Dock is on its way, and has no place yet.
     private var expected: (rect: CGRect, until: Date)?
 
