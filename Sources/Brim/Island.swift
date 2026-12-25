@@ -113,8 +113,8 @@ enum Face: Hashable { case tab(Tab), notice, search, switcher, drop, welcome }
     /// The card that is open: the island that opened it, and the one it belongs to. `grows` when it takes that island's place.
     @ObservationIgnored private(set) var card: (from: Widget, root: Widget, face: Face, frame: CGRect, grows: Bool)?
     @ObservationIgnored private(set) var pitch: CGFloat = 40
-    /// Islands run past the screen's edge, and fade there.
-    @ObservationIgnored private(set) var overflows = false
+    /// Islands run past the screen's edge, and fade there. Not where an open card stands: that is whole, and hides them.
+    @ObservationIgnored private(set) var overflows = (left: false, right: false)
     /// How far a row that is too long has been scrolled.
     @ObservationIgnored private var scroll: CGFloat?
     @ObservationIgnored private var scrollRoom: CGFloat = 0
@@ -239,7 +239,8 @@ enum Face: Hashable { case tab(Tab), notice, search, switcher, drop, welcome }
             let root = homes.min { abs($0.value.midX - canvas.width / 2) < abs($1.value.midX - canvas.width / 2) }!.key, home = homes[root]!
             card = (root, root, face, CGRect(x: ((canvas.width - size.width) / 2).rounded(), y: prefs.atTop ? home.minY - Self.gap - size.height : home.maxY + Self.gap, width: size.width, height: size.height), false)
         }
-        overflows = frames.values.contains { $0.minX < 2 || $0.maxX > canvas.width - 2 }
+        let whole = pillOpen != nil ? frames[.pill] : card?.grows == true ? card?.frame : nil, fades: CGFloat = 72
+        overflows = (frames.values.contains { $0.minX < 2 } && (whole?.minX ?? .infinity) > fades, frames.values.contains { $0.maxX > canvas.width - 2 } && (whole?.maxX ?? 0) < canvas.width - fades)
         if let c = carried, let f = frames[c.widget] { frames[c.widget]!.origin.x = c.x - f.width / 2 }
         if tuck { for w in row where !(w == .pill && pillOpen != nil && !Room.shared.isFull) && !(w == card?.root && card?.grows == true) { frames[w]!.origin.y = prefs.atTop ? canvas.height + 20 : -h - 24 } }
     }

@@ -93,7 +93,8 @@ final class Bar: NSView {
     private func nearest(to r: CGRect, in frames: [Widget: CGRect]) -> CGRect? { frames.values.min { abs($0.midX - r.midX) < abs($1.midX - r.midX) } }
 
     /// Where the row runs past the screen it dissolves instead of being cut. Only the band the bar is in: a card above it is whole.
-    private func fadeEdges(_ on: Bool) {
+    private func fadeEdges(_ at: (left: Bool, right: Bool)) {
+        let on = at.left || at.right
         fading?.cancel()
         let size = Island.shared.canvas, band = Island.shared.barHeight + Island.shared.margin + 22, top = Prefs.shared.atTop
         fade.frame = CGRect(origin: .zero, size: size)
@@ -102,7 +103,7 @@ final class Bar: NSView {
         above.frame = CGRect(x: 0, y: top ? 0 : band - 1, width: size.width, height: size.height - band + 1)
         let w = 72 / max(size.width, 1), solid = CGColor(gray: 0, alpha: 1)
         edge.locations = [0, NSNumber(value: w * 0.45), NSNumber(value: w), NSNumber(value: 1 - w), NSNumber(value: 1 - w * 0.45), 1]
-        let colors = on ? [0, 0.4, 1, 1, 0.4, 0].map { CGColor(gray: 0, alpha: $0) } : [CGColor](repeating: solid, count: 6)
+        let colors = ((at.left ? [0, 0.4, 1] : [1, 1, 1]) + (at.right ? [1, 0.4, 0] : [1, 1, 1])).map { CGColor(gray: 0, alpha: $0) }
         if on, strip.layer?.mask == nil { edge.colors = [CGColor](repeating: solid, count: 6); strip.layer?.mask = fade }
         guard strip.layer?.mask != nil else { return }
         let a = CABasicAnimation(keyPath: "colors"); a.fromValue = edge.presentation()?.colors ?? edge.colors; a.toValue = colors; a.duration = 0.25
