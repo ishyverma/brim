@@ -15,7 +15,7 @@ import SwiftUI
     @ObservationIgnored private var asked = Date.distantPast
 
     /// Oldest first, seven to a week.
-    var weeks: [[Day]] { let d = year?.days ?? []; return stride(from: 0, to: d.count, by: 7).map { Array(d[$0..<min($0 + 7, d.count)]) } }
+    static func weeks(_ d: [Day]) -> [[Day]] { stride(from: 0, to: d.count, by: 7).map { Array(d[$0..<min($0 + 7, d.count)]) } }
     var today: Int { year?.days.last?.count ?? 0 }
     var total: Int { year?.days.reduce(0) { $0 + $1.count } ?? 0 }
     /// Today still has time, so an empty one does not break it.

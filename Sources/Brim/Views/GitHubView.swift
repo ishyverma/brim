@@ -5,15 +5,13 @@ struct GitHubView: View {
     let hub = GitHub.shared, theme = Theme.shared
     @Local private var name = GitHub.suggestion
     @Local private var over: GitHub.Day?
-    private static let cell: CGFloat = 9, gap: CGFloat = 2.45
-
     static func shade(_ level: Int, _ accent: Color) -> Color { level == 0 ? .white.opacity(0.09) : accent.opacity([0, 0.34, 0.55, 0.78, 1][min(4, level)]) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             if hub.year == nil { ask } else {
                 HStack(alignment: .firstTextBaseline, spacing: 22) {
-                    figure("\(hub.today)", "today"); figure("\(hub.streak)", hub.streak == 1 ? "day in a row" : "days in a row"); figure("\(hub.best)", "longest"); figure(hub.total.formatted(), "this year")
+                    Figure("\(hub.today)", "today"); Figure("\(hub.streak)", hub.streak == 1 ? "day in a row" : "days in a row"); Figure("\(hub.best)", "longest"); Figure(hub.total.formatted(), "this year")
                     Spacer()
                     if let d = over, let date = try? Date(d.date, strategy: .iso8601.year().month().day()) {
                         Text("\(d.count == 0 ? "None" : "\(d.count)") on \(date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))").foregroundStyle(.white.opacity(0.8))
@@ -24,53 +22,11 @@ struct GitHubView: View {
                     }
                 }
                 .font(.fig(13, .semibold)).frame(height: 38)
-                graph
+                YearGraph(days: hub.year?.days ?? [], over: $over).accessibilityLabel("\(hub.total) contributions in the last year")
             }
         }
         .padding(.horizontal, 24).padding(.vertical, 20)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    }
-
-    private func figure(_ n: String, _ what: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 5) {
-            Text(n).font(.fig(25, .semibold)).monospacedDigit().tracking(-0.4)
-            Text(what).font(.fig(12.5, .medium)).foregroundStyle(.white.opacity(0.5))
-        }
-        .fixedSize()
-    }
-
-    private var graph: some View {
-        let weeks = hub.weeks, step = Self.cell + Self.gap
-        return VStack(alignment: .leading, spacing: 7) {
-            Canvas { c, _ in
-                for (x, w) in weeks.enumerated() {
-                    for (y, d) in w.enumerated() {
-                        let r = CGRect(x: CGFloat(x) * step, y: CGFloat(y) * step, width: Self.cell, height: Self.cell)
-                        c.fill(Path(roundedRect: r, cornerRadius: 2.6, style: .continuous), with: .color(Self.shade(d.level, theme.accent)))
-                        if d == over { c.stroke(Path(roundedRect: r.insetBy(dx: -0.6, dy: -0.6), cornerRadius: 3, style: .continuous), with: .color(.white), lineWidth: 1.4) }
-                    }
-                }
-            }
-            .frame(width: CGFloat(weeks.count) * step, height: 7 * step)
-            .onContinuousHover { p in
-                guard case .active(let at) = p, at.x >= 0, at.y >= 0 else { over = nil; return }
-                let x = Int(at.x / step), y = Int(at.y / step)
-                over = weeks.indices.contains(x) && weeks[x].indices.contains(y) ? weeks[x][y] : nil
-            }
-            .accessibilityLabel("\(hub.total) contributions in the last year")
-            ZStack(alignment: .topLeading) {
-                ForEach(months, id: \.week) { m in Text(m.name).fixedSize().offset(x: CGFloat(m.week) * step) }
-            }
-            .font(.fig(11, .medium)).foregroundStyle(.white.opacity(0.45)).frame(height: 14, alignment: .topLeading)
-        }
-    }
-    private var months: [(week: Int, name: String)] {
-        var out: [(week: Int, name: String)] = [], last = ""
-        for (i, w) in hub.weeks.enumerated() {
-            let m = String(w[0].date.dropFirst(5).prefix(2))
-            if m != last { last = m; if i < 50, out.last.map({ i - $0.week > 2 }) ?? true { out.append((i, Calendar.current.shortMonthSymbols[(Int(m) ?? 1) - 1])) } }
-        }
-        return out
     }
 
     private var ask: some View {
@@ -89,6 +45,61 @@ struct GitHubView: View {
     private func connect() {
         Prefs.shared.github = name.trimmingCharacters(in: .whitespaces).replacing("@", with: "")
         hub.refresh(force: true)
+    }
+}
+
+/// A number, and what it counts.
+struct Figure: View {
+    let n: String, what: String
+    init(_ n: String, _ what: String) { self.n = n; self.what = what }
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
+            Text(n).font(.fig(25, .semibold)).monospacedDigit().tracking(-0.4)
+            Text(what).font(.fig(12.5, .medium)).foregroundStyle(.white.opacity(0.5))
+        }
+        .fixedSize()
+    }
+}
+
+/// A year of days, seven to a column. `over` is the one under the pointer.
+struct YearGraph: View {
+    let days: [GitHub.Day]
+    @Binding var over: GitHub.Day?
+    private let theme = Theme.shared
+    private static let cell: CGFloat = 9, gap: CGFloat = 2.45
+    init(days: [GitHub.Day], over: Binding<GitHub.Day?>) { self.days = days; _over = over }
+
+    var body: some View {
+        let weeks = GitHub.weeks(days), step = Self.cell + Self.gap
+        return VStack(alignment: .leading, spacing: 7) {
+            Canvas { c, _ in
+                for (x, w) in weeks.enumerated() {
+                    for (y, d) in w.enumerated() {
+                        let r = CGRect(x: CGFloat(x) * step, y: CGFloat(y) * step, width: Self.cell, height: Self.cell)
+                        c.fill(Path(roundedRect: r, cornerRadius: 2.6, style: .continuous), with: .color(GitHubView.shade(d.level, theme.accent)))
+                        if d == over { c.stroke(Path(roundedRect: r.insetBy(dx: -0.6, dy: -0.6), cornerRadius: 3, style: .continuous), with: .color(.white), lineWidth: 1.4) }
+                    }
+                }
+            }
+            .frame(width: CGFloat(weeks.count) * step, height: 7 * step)
+            .onContinuousHover { p in
+                guard case .active(let at) = p, at.x >= 0, at.y >= 0 else { over = nil; return }
+                let x = Int(at.x / step), y = Int(at.y / step)
+                over = weeks.indices.contains(x) && weeks[x].indices.contains(y) ? weeks[x][y] : nil
+            }
+            ZStack(alignment: .topLeading) {
+                ForEach(Self.months(weeks), id: \.week) { m in Text(m.name).fixedSize().offset(x: CGFloat(m.week) * step) }
+            }
+            .font(.fig(11, .medium)).foregroundStyle(.white.opacity(0.45)).frame(height: 14, alignment: .topLeading)
+        }
+    }
+    private static func months(_ weeks: [[GitHub.Day]]) -> [(week: Int, name: String)] {
+        var out: [(week: Int, name: String)] = [], last = ""
+        for (i, w) in weeks.enumerated() {
+            let m = String(w[0].date.dropFirst(5).prefix(2))
+            if m != last { last = m; if i < 50, out.last.map({ i - $0.week > 2 }) ?? true { out.append((i, Calendar.current.shortMonthSymbols[(Int(m) ?? 1) - 1])) } }
+        }
+        return out
     }
 }
 
