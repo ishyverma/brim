@@ -11,19 +11,32 @@ npm start        # serves out/ on http://localhost:4173
 npm run lint && npm run typecheck
 ```
 
-Next.js, Tailwind CSS, Motion and shadcn/ui, exported as plain files.
+Next.js, Tailwind CSS, shadcn/ui and Torph, exported as plain files.
 
 ## The garden
 
 `src/components/garden` draws one picture below the whole page. Any element can be part of it:
 
-| Attribute | What it does |
-|---|---|
-| `data-stone` | The furrows run round it, whatever its shape is just now. A number says how far, in pixels |
-| `data-calm` | Ground left smooth, for words |
-| `data-sand="#e4dac9"` | The colour of the sand from here on |
+| Attribute             | What it does                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------------ |
+| `data-stone`          | The furrows run round it, whatever its shape is just now. A number says how far, in pixels |
+| `data-calm`           | Ground left smooth, for words                                                              |
+| `data-sand="#e4dac9"` | The colour of the sand from here on                                                        |
+| `data-apart`          | What moves in here leaves the sand as it is, and is not looked at                          |
 
 It draws only when something has moved. The sand arrives after the words, which are all in the HTML.
+
+## The opening
+
+A wall of posters round the reader, tiny ahead and huge beside, running through one of Brim's islands (`src/components/opening`).
+
+- `curve.ts` has the sums, and `tunnel-shader.ts` does them backwards for every point of the screen. It is one drawing, with no
+  3D library. What lies beside the reader streaks outwards.
+- `engine.ts` turns it. One spring does everything: a step, a throw and coming to rest. Between two steps nothing is drawn.
+- The island is a window in the wall, not a copy beside it. The poster in it takes one place, and the next hangs right outside, so
+  they pass through in the order of `things.ts`. CSS lays the island out (`.lens`), and the engine measures it.
+- What it says is one number about each. `shared/morph.tsx` turns one into the next with Torph, which is fetched after the page.
+- `node art/posters.mjs` photographs `art/posters.html` into `public/wall.webp`. The two have to agree on the order.
 
 ## Getting about
 
@@ -33,6 +46,11 @@ It draws only when something has moved. The sand arrives after the words, which 
 - Everything that moves is a CSS transition, so it can change its mind halfway. From the keyboard nothing is animated.
 - `places.ts` is the list of parts. Both bars and the light that shows where you are read it.
 - The sheet at the end (`ending/sheet.tsx`) lies in the sand like a stone, held by two strips of washi.
+
+## Keeping it light
+
+- Scrolling is read by `lib/progress.ts` and written straight to the elements. Nothing is rendered for it.
+- `lib/shaders.ts` lets the browser prepare both drawings beside the page.
 
 ## The rest
 
