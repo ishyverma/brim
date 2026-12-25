@@ -698,8 +698,11 @@ final class CrownView: NSView {
         }
     }
     private func walk(_ by: Int) {
-        let kinds = left.cells.map(\.kind), now = kinds.firstIndex { switch ($0, spot) { case (.menu(let a), .menu(let b)): a == b; case (.rest, .rest): true; default: false } } ?? 0
-        switch kinds[(now + by + kinds.count) % kinds.count] { case .menu(let m): open(.menu(m)); case .rest: open(.rest); default: break }
+        let all = (left.cells + extras.cells).compactMap { c -> Spot? in
+            switch c.kind { case .menu(let m): .menu(m); case .rest: .rest; case .brim: .brim; case .extra(let id): Extras.shared.known[id]?.isEmpty == false ? .extra(id) : nil; default: nil }
+        }
+        guard !all.isEmpty else { return }
+        open(all[((all.firstIndex { $0 == spot } ?? 0) + by + all.count) % all.count])
     }
 
     // MARK: For pictures and checks
