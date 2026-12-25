@@ -86,6 +86,8 @@ final class Bar: NSView {
         if island.isOpen || island.carried != nil { light(nil); apps.pointer(nil) }
         fadeEdges(island.overflows)
         CATransaction.commit()
+        // The Dock lies behind these.
+        Lining.shared.cover(with: [island.frames[.apps], island.frames[.pill], island.card.flatMap { $0.grows ? $0.frame : nil }].compactMap { $0 })
         Panel.shared.updateThrough()
     }
     private func nearest(to r: CGRect, in frames: [Widget: CGRect]) -> CGRect? { frames.values.min { abs($0.midX - r.midX) < abs($1.midX - r.midX) } }

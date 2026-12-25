@@ -148,10 +148,33 @@ final class Lining: NSPanel {
     /// The bar has just been put in front of everything of its level, and this belongs right under it.
     func follow() { if isVisible { order(.below, relativeTo: Panel.shared.windowNumber); WindowServer.pin(self) } }
 
+    /// Told by the bar where its tall islands and the open card are going to be. What comes bare is hidden at once; what is
+    /// covered again stays hidden until that is on its place.
+    func cover(with rects: [CGRect]) {
+        guard let span else { return }
+        var left = span.lowerBound - 1, holes: [ClosedRange<CGFloat>] = []
+        for r in rects.map({ $0.insetBy(dx: Self.ends, dy: 0) }).sorted(by: { $0.minX < $1.minX }) where r.maxX > left {
+            if r.minX > left, left < span.upperBound { holes.append(left...min(r.minX, span.upperBound + 1)) }
+            left = max(left, r.maxX)
+        }
+        if left < span.upperBound { holes.append(left...(span.upperBound + 1)) }
+        // Both are rounded, each in its own way. Less than a point is no hole.
+        holes.removeAll { $0.upperBound - $0.lowerBound < 1.5 }
+        bareSoon?.cancel()
+        guard holes != bare else { return }
+        bare = holes + bare
+        dress()
+        bareSoon = Task { try? await Task.sleep(for: .milliseconds(600)); if !Task.isCancelled { bare = holes; dress() } }
+    }
+
     func dress() {
         guard let l = contentView?.layer, let screen = Panel.screen else { return }
-        let bare = !isBusy && paper != nil
+        patches.isHidden = bare.isEmpty
+        guard !bare.isEmpty else { return }
+        let start = frame.minX - screen.frame.minX, bare = !isBusy && paper != nil
         CATransaction.begin(); CATransaction.setDisableActions(true)
+        patches.frame = l.bounds; cut.frame = l.bounds
+        cut.sublayers = self.bare.map { h in let c = CALayer(); c.backgroundColor = .black; c.frame = CGRect(x: h.lowerBound - start, y: 0, width: h.upperBound - h.lowerBound, height: l.bounds.height); return c }
         picture.isHidden = !bare; tray.isHidden = bare
         if picture.contents == nil || (picture.contents as! CGImage) !== paper { picture.contents = paper }
         picture.contentsScale = screen.backingScaleFactor
