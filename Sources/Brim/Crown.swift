@@ -324,11 +324,12 @@ final class CrownView: NSView {
         }
         guard !items.isEmpty else { return [brim] }
         let fold = StripCell(key: "fold", kind: .fold, label: open ? "Hide the other apps' icons" : "Show the other apps' icons", stamp: open ? "1" : "0", width: 24, draw: sign(open ? "chevron.right" : "chevron.left", 10.5, dim: 0.7))
-        return [fold] + (open ? items.prefix(12).map { i in
+        // The arrow stays where it is, so that a second click puts the icons away again.
+        return (open ? items.prefix(12).map { i in
             StripCell(key: i.id, kind: .extra(i.id), label: i.name, stamp: "", width: 27) {
                 NSImage(size: CGSize(width: 18, height: 18), flipped: false) { r in Icons.now(i.path).draw(in: r); return true }
             }
-        } : []) + [brim]
+        } : []) + [fold, brim]
     }
     private func cellsRight() -> [StripCell] {
         let s = System.shared, w = WiFi.shared
