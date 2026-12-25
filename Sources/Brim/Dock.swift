@@ -158,6 +158,8 @@ nonisolated enum SystemDock {
             want["tilesize"] = Double(max(16, room - around)) as NSNumber
             want["launchanim"] = false as NSNumber; want["no-bouncing"] = true as NSNumber; want["magnification"] = false as NSNumber
             want["orientation"] = "bottom" as NSString
+            // And only what is open is on it, so that it is always narrower than the apps on the bar, and lies right behind them.
+            want["static-only"] = true as NSNumber; want["show-recents"] = false as NSNumber; want["minimize-to-application"] = true as NSNumber
         }
         // Still away from last time: the note holds what came before that, and only learns what it did not know.
         var before = read() ?? [list: [String]()]
