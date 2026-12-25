@@ -78,7 +78,9 @@ server, and `join` enters the call that is about to start.
 
 **Stop Brim**, under the three dots at the top right, quits it and brings the Dock back.
 
-The Dock stays where it is, out of sight under the bar and exactly as tall as the bar needs, with its hopping icons off. What the
+macOS lets no app take the Dock away, so it stays, small and wholly behind the apps on the bar, with only the open apps on it and
+its hopping icons off. It would still notice the pointer through the bar and name its apps, so Brim keeps the pointer from it
+(`Hush` in `Under.swift`, with the Accessibility permission). Swipes between desktops still reach it. What the
 settings were is written down first. They go back when you quit, and a small helper process puts them back if Brim crashes.
 By hand: `Support/restore-dock.sh`. With the bar at the top, or a second screen, the Dock hides itself instead.
 
@@ -86,9 +88,12 @@ By hand: `Support/restore-dock.sh`. With the bar at the top, or a second screen,
 
 macOS keeps space free for its Dock, and only the Dock can tell the apps that are open how much. That is why it stays under the
 bar: windows stop above it by themselves, at once and in one movement, whether you use a shortcut, the green button or Fill. Brim
-never moves a window to make room. A thin cover between the two shows the wallpaper that would be there, with the shadow of the
-window above it (`Under.swift`), so the Dock does not show between the islands, nor in Mission Control. In full screen the bar is
-away until the pointer goes to the lower edge.
+never moves a window to make room. The row sits a little to one side when that is what it takes for the apps to hide all of the
+Dock, and moves along when an app opens. Nothing lies over the screen at rest. Only while an open card has pushed the apps aside do
+the few points that come bare show the wallpaper. In full screen the bar is away until the pointer goes to the lower edge.
+
+While Mission Control closes, macOS draws its own menu bar for a fifth of a second. For that long the wallpaper lies between it
+and the strip (`Overview` and `bridge` in `Crown.swift`).
 
 ## Why it is smooth
 
