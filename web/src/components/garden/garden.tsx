@@ -181,7 +181,7 @@ export default function Garden() {
     const pebbles: HTMLElement[] = [];
     const place = (event: MouseEvent) => {
       const target = event.target as Element | null;
-      if (target?.closest("[data-stone],[data-calm] > *,a,button,input,header,canvas,ul,dl")) return;
+      if (target?.closest("[data-stone],[data-calm] > *,a,button,input,header,nav,canvas,ul,dl")) return;
       const pebble = document.createElement("span");
       const [width, height] = [30 + Math.random() * 34, 22 + Math.random() * 14];
       pebble.dataset.stone = "64";
