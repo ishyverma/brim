@@ -537,10 +537,11 @@ final class CardView: BodyView {
         }
     }
     func mistake(_ want: (face: Face, frame: CGRect)?) -> String? {
-        guard let want else { return isUp || !blob.isHidden ? "the card should have gone" : nil }
+        guard let want else { return isUp || !blob.isHidden || (alphaValue > 0 && body != .zero) ? "the card should have gone" : nil }
         if let d = drift(from: want.frame, showing: want.frame.origin) { return "card \(d)" }
         if face?.face != want.face { return "the card shows \(String(describing: face?.face)), should show \(want.face)" }
         if let l = face?.layer?.presentation(), l.opacity < 0.98 { return "the card's panel is at \(l.opacity)" }
+        if let x = pages.drawn, abs(x - want.frame.minX) > 1 { return "the card's page is at \(x), should be \(want.frame.minX)" }
         return nil
     }
 }
