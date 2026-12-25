@@ -553,18 +553,39 @@ final class PeekView: NSView {
     static let pane = CGSize(width: 196, height: 150)
     func show(_ p: [Pane], over at: CGPoint, below: Bool) {
         leaving?.cancel(); leaving = nil
-        let size = CGSize(width: CGFloat(p.count) * (Self.pane.width + 6) + 14, height: Self.pane.height + 20)
-        let x = min(max(10, at.x - size.width / 2), Island.shared.canvas.width - 10 - size.width)
-        let old = frame
+        let size = CGSize(width: CGFloat(p.count) * (Self.pane.width + 6) + 14, height: Self.pane.height + 20), path = p.first?.win.path ?? ""
+        let x = min(max(10, at.x - size.width / 2), Island.shared.canvas.width - 10 - size.width).rounded()
+        let old = frame, turns = isUp, glide = Motion.turning, way = turns ? (at.x - overAt).sign(of: 1) : 0, last = page
+        overAt = at.x
+        // Its own page if it is still about, or else one that nobody can see.
+        let next = turns && last?.path == path ? last! : pages.first { $0.path == path && Reel.isSeen($0) } ?? pages.first { $0 !== last && !Reel.isSeen($0) } ?? pages.first { $0 !== last }!
         CATransaction.begin(); CATransaction.setDisableActions(true)
-        content.panes = p
-        frame = CGRect(origin: CGPoint(x: x.rounded(), y: below ? at.y - size.height : at.y), size: size)
-        layer?.shadowPath = CGPath(roundedRect: bounds, cornerWidth: 20, cornerHeight: 20, transform: nil)
-        if isUp { Motion.making.add("position.x", from: old.minX - frame.minX, to: layer) } else {
+        next.path = path; next.content.panes = p
+        frame = CGRect(origin: CGPoint(x: x, y: below ? at.y - size.height : at.y), size: size)
+        frameView.frame = bounds; glass.layer.frame = bounds; glass.frame = CGRect(x: 0, y: 0, width: 1000, height: size.height)
+        if !turns { reel.stand(at: 0) }
+        let slot = reel.turn(to: next, width: size.width, way: Motion.reduced ? 0 : way, edge: 0, turns ? glide : nil)
+        if next !== last || !turns {
+            if !Reel.isSeen(next) { next.layer?.removeAllAnimations() }
+            if let last, last !== next { let a = Float(last.alphaValue); last.alphaValue = 0; last.layer?.fade(from: a, over: 0.2) }
+            let a = Float(next.alphaValue)
+            next.alphaValue = 1; next.layer?.fade(from: turns ? a : 1, over: 0.1)
+        }
+        next.frame = CGRect(x: slot, y: 0, width: size.width, height: size.height)
+        page = next
+        let shape = CGPath(roundedRect: bounds, cornerWidth: 20, cornerHeight: 20, transform: nil)
+        if turns {
+            glide.add("position.x", from: old.minX - frame.minX, to: layer)
+            for l in [layer, frameView.layer, glass.layer] { glide.add("bounds.size.width", from: old.width - frame.width, to: l) }
+            let s = CASpringAnimation(perceptualDuration: glide.response * Demo.slow, bounce: 1 - glide.damping)
+            s.keyPath = "shadowPath"; s.fromValue = layer?.presentation()?.shadowPath ?? layer?.shadowPath; s.toValue = shape
+            layer?.add(s, forKey: "shadowPath")
+        } else {
             isUp = true; alphaValue = 1
             layer?.fade(from: 0, over: 0.12)
             Motion.making.add("transform.translation.y", from: below ? 8 : -8, to: layer)
         }
+        layer?.shadowPath = shape
         CATransaction.commit()
         Panel.shared.updateThrough()
     }
