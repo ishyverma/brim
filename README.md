@@ -41,6 +41,9 @@ The menu bar gives way to two small rows beside the notch. On the left are the m
 battery and the time, and behind the little arrow the icons other apps keep in the menu bar. Click a word and its menu unrolls below
 it, then move along the others, or press, drag and let go. Scroll over the speaker for the volume.
 
+The other apps' icons open their menus the same way, under the icon. An icon that has no menu, only a window of its own, gets a
+real click where it really is.
+
 Brim reads the menus when an app comes forward and again when the pointer comes near, so a click only has to draw them. This needs the
 Accessibility permission. Without it, or with more than one screen, the real menu bar stays. In full screen macOS shows its own.
 The real menu bar is only made invisible, for as long as Brim runs. Settings, or a right-click on the strip, brings it back.
