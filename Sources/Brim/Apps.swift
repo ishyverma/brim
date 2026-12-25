@@ -488,18 +488,27 @@ final class TipView: NSView {
 final class PeekView: NSView {
     struct Pane: Identifiable, Equatable { let win: Win, picture: NSImage; var id: CGWindowID { win.window } }
     @Observable final class Content { var panes: [Pane] = [] }
-    private let content = Content()
-    private var host: NSHostingView<Panes>!
+    /// One app's windows. There are a few of these, and they take turns.
+    private final class Page: NSHostingView<Panes> {
+        let content = Content()
+        var path = ""
+        init() { super.init(rootView: Panes(content: content)); sizingOptions = []; safeAreaRegions = []; wantsLayer = true; alphaValue = 0 }
+        @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+        @available(*, unavailable) required init(rootView: Panes) { fatalError() }
+        override func acceptsFirstMouse(for _: NSEvent?) -> Bool { true }
+    }
+    private lazy var pages = (0..<4).map { _ in Page() }
+    private var page: Page?
+    private let frameView = NSView(), reel = Reel()
     private(set) var isUp = false
-    private var leaving: Task<Void, Never>?
+    private var leaving: Task<Void, Never>?, overAt: CGFloat = 0
 
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        host = NSHostingView(rootView: Panes(content: content))
-        host.sizingOptions = []; host.safeAreaRegions = []
-        host.autoresizingMask = [.width, .height]
-        addSubview(host)
+        frameView.wantsLayer = true
+        frameView.layer?.masksToBounds = true; frameView.layer?.cornerCurve = .continuous; frameView.layer?.cornerRadius = 20
+        addSubview(frameView); frameView.addSubview(reel)
         layer?.cornerCurve = .continuous; layer?.cornerRadius = 20; layer?.borderWidth = 1; layer?.borderColor = CGColor(gray: 1, alpha: 0.12)
         layer?.shadowColor = .black; layer?.shadowOpacity = 0.45; layer?.shadowRadius = 20; layer?.shadowOffset = CGSize(width: 0, height: -8)
         alphaValue = 0
@@ -508,14 +517,8 @@ final class PeekView: NSView {
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
     private let glass = Glass("peek")
     func paint() {
-        if glass.layer.superlayer == nil { glass.layer.masksToBounds = true; glass.layer.cornerCurve = .continuous; glass.layer.cornerRadius = 20; glass.layer.zPosition = -1; layer?.addSublayer(glass.layer) }
+        if glass.layer.superlayer == nil { glass.layer.masksToBounds = true; glass.layer.cornerCurve = .continuous; glass.layer.cornerRadius = 20; glass.layer.zPosition = -1; glass.layer.anchorPoint = .zero; layer?.addSublayer(glass.layer) }
         glass.paint(extra: 0.2)
-    }
-    override func layout() {
-        super.layout()
-        CATransaction.begin(); CATransaction.setDisableActions(true)
-        glass.layer.frame = bounds; glass.frame = bounds
-        CATransaction.commit()
     }
     override func acceptsFirstMouse(for _: NSEvent?) -> Bool { true }
 
