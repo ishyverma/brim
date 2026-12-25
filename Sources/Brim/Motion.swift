@@ -30,6 +30,8 @@ enum Motion {
     static let closing = Glide(response: 0.32, damping: 1)
     /// Search and the switcher come from the keyboard, many times a day. They get out of the way.
     static let summoning = Glide(response: 0.2, damping: 1)
+    /// From one open card to the next. Two pages side by side must not overshoot, or a gap would show between them.
+    static let turning = Glide(response: 0.3, damping: 0.97)
     /// Neighbours making room, and changes of size.
     static let making = Glide(response: 0.36, damping: 0.86)
     /// Let go of in the air.
@@ -86,4 +88,9 @@ extension AnyTransition {
         .asymmetric(insertion: .modifier(active: Materialise(hidden: true, offset: CGSize(width: 0, height: 6)), identity: Materialise(hidden: false)),
                     removal: .opacity.animation(.easeOut(duration: 0.1 * Demo.slow)))
     }
+}
+
+extension CGFloat {
+    /// -1, 0 or 1; anything within `slack` of nothing is nothing.
+    func sign(of slack: CGFloat) -> CGFloat { self > slack ? 1 : self < -slack ? -1 : 0 }
 }
