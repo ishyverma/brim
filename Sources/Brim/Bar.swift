@@ -340,13 +340,20 @@ final class Depths {
         dark.locations = [0, 0.24, 0.55, 1]
         if isOn { glow.opacity = light }
     }
-    func set(_ on: Bool, in f: CGRect?, top hangs: Bool? = nil) {
-        let a = dark.opacity
+    func set(_ on: Bool, in f: CGRect?, top hangs: Bool? = nil, _ glide: Glide? = nil) {
+        let a = dark.opacity, was = dark.frame
         isOn = on
         dark.opacity = on ? 1 : 0; glow.opacity = on ? light : 0
         let top = hangs ?? Prefs.shared.atTop
         dark.startPoint = CGPoint(x: 0.5, y: top ? 1 : 0); dark.endPoint = CGPoint(x: 0.5, y: top ? 0 : 1)
-        if let f { dark.frame = f; glow.frame = f }
+        if let f {
+            dark.frame = f; glow.frame = f
+            // Already on show, it changes shape together with the card it lies in.
+            if a > 0, let glide { for l in [dark, glow] {
+                glide.add("position.x", from: was.midX - f.midX, to: l); glide.add("position.y", from: was.midY - f.midY, to: l)
+                glide.add("bounds.size.width", from: was.width - f.width, to: l); glide.add("bounds.size.height", from: was.height - f.height, to: l)
+            } }
+        }
         dark.fade(from: a, over: 0.22); glow.fade(from: a * light, over: 0.3)
     }
 }
