@@ -212,6 +212,40 @@
   transition-property: width, height, border-radius;
 }
 
+/* The island in the wall of the opening. engine.ts measures it, and draws the posters through its window. */
+.lens {
+  --pane: clamp(8.5rem, min(17.5svh, 40vw), 11.5rem);
+  /* The window lies in the middle of the wall, and what it says below that. */
+  top: calc(50% - var(--pane) / 0.7006 / 2 - 0.5rem);
+}
+.pane {
+  width: var(--pane);
+  aspect-ratio: 440 / 628;
+  background-color: var(--color-bark-deep);
+}
+/* The first of the posters, drawn here as well: nobody waits for a picture to see something. */
+.lens:not([data-hung]) .pane {
+  background: radial-gradient(
+    circle at 68.2% 62.4%,
+    #f1e8d8 0 calc(var(--pane) * 0.1),
+    #1c2ee6 calc(var(--pane) * 0.1) calc(var(--pane) * 0.2455),
+    #f1e8d8 calc(var(--pane) * 0.2455) calc(var(--pane) * 0.3909),
+    #1c2ee6 calc(var(--pane) * 0.3909) calc(var(--pane) * 0.5364),
+    #f1e8d8 calc(var(--pane) * 0.5364) calc(var(--pane) * 0.6818),
+    #1c2ee6 calc(var(--pane) * 0.6818)
+  );
+}
+/* A sentence that takes another's place: soft for a moment, so that one never sees two of them. */
+.swap {
+  transition:
+    opacity 220ms var(--ease-out),
+    filter 220ms var(--ease-out);
+  @starting-style {
+    opacity: 0;
+    filter: blur(3px);
+  }
+}
+
 /* In the island at the top. */
 .tile {
   transition:
