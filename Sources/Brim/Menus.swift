@@ -194,6 +194,22 @@ nonisolated enum MenuReader {
     struct Item: Identifiable, Equatable { let id: String, name: String, path: String, ref: MenuRef; static func == (a: Item, b: Item) -> Bool { a.id == b.id } }
     private(set) var items: [Item] = []
     @ObservationIgnored private var looking: Task<Void, Never>?
+    /// What is in the menu behind each icon. Empty for one that opens a window of its own.
+    @ObservationIgnored private(set) var known: [String: [MenuEntry]] = [:]
+    @ObservationIgnored private var readAt = Date.distantPast
+
+    func ref(_ id: String) -> MenuRef? { items.first { $0.id == id }?.ref }
+    func load(_ id: String) async -> [MenuEntry] {
+        guard let r = ref(id) else { return [] }
+        let e = await Menus.load(r)
+        known[id] = e
+        return e
+    }
+    func readAhead() {
+        guard !Demo.isOn, readAt.timeIntervalSinceNow < -20 else { return }
+        readAt = .now
+        Task { for i in items { _ = await load(i.id) } }
+    }
 
     func start() {
         guard !Demo.isOn else { return }
@@ -215,12 +231,18 @@ nonisolated enum MenuReader {
             guard !Task.isCancelled else { return }
             await Icons.warm(found.map(\.path))
             let new = found.map { Item(id: $0.path + "#\($0.n)", name: $0.name, path: $0.path, ref: $0.ref) }.sorted { $0.name.localizedCompare($1.name) == .orderedAscending }
-            items = new
+            items = new; readAt = .distantPast
+            known = known.filter { k in new.contains { $0.id == k.key } }
         }
     }
     private nonisolated struct Found: Sendable { let path: String, name: String, n: Int, ref: MenuRef }
     @concurrent private static func read(_ apps: [(pid_t, String, String)]) async -> [Found] {
         apps.flatMap { a in MenuReader.extras(a.0).prefix(4).enumerated().map { Found(path: a.2, name: a.1, n: $0.offset, ref: $0.element) } }
     }
-    func demo() { items = ["Music", "Photos", "Podcasts", "Shortcuts"].map { Item(id: $0, name: $0, path: "/System/Applications/\($0).app", ref: MenuRef(nil)) } }
+    func demo() {
+        items = ["Music", "Photos", "Podcasts", "Shortcuts"].map { n in
+            Item(id: n, name: n, path: "/System/Applications/\(n).app", ref: MenuRef(nil, sample: ["Open \(n)", "", "What’s New", "Settings…", "", "Quit \(n)"].map { $0.isEmpty ? MenuEntry(isLine: true) : MenuEntry(title: $0) }))
+        }
+        for i in items { known[i.id] = i.ref.sample }
+    }
 }
