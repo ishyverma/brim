@@ -490,14 +490,19 @@ final class CardView: BodyView {
             blob.isHidden = false
         }
         move(to: f, showing: f, radius: 24, shadow: 1, centred: false, glide)
-        depths.set(true, in: f, top: hangs)
+        depths.set(true, in: f, top: hangs, glide)
+        let slides = turns && next !== face && way != 0 && !quick && !Motion.reduced
+        if !turns { pages.stand(at: f.minX) }
+        let x = pages.turn(to: next, width: f.width, way: slides ? way : 0, edge: f.minX, turns ? glide : nil)
+        let place = CGRect(x: x, y: f.minY, width: f.width, height: f.height)
         if next !== face {
-            face?.leave(quick: quick)
+            if slides { face?.turnAway(); next.turnUp(in: place) } else {
+                face?.leave(quick: quick)
+                next.settle(in: place)
+                next.arrive(quick: quick)
+            }
             face = next
-            if next.superview !== clip { clip.addSubview(next) }
-            next.settle(in: f)
-            next.arrive(quick: quick)
-        } else { next.settle(in: f) }
+        } else { next.settle(in: place) }
     }
     /// Almost as large as it will be, and nearer to the bar.
     static func small(_ f: CGRect, top: Bool) -> CGRect {
