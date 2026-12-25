@@ -59,14 +59,31 @@ final class MenuCard: BodyView {
         CATransaction.begin(); CATransaction.setDisableActions(true)
         layer?.removeAnimation(forKey: "gone")
         if !isUp, blob.isHidden { set(CGRect(x: f.minX, y: f.minY + f.height * 0.2, width: f.width, height: f.height * 0.8), radius: 16); layer?.fade(from: 0, over: 0.09) }
+        let was = stage.frame, turns = isUp && way != 0 && !Motion.reduced
         isUp = true; blob.isHidden = false; alphaValue = 1
-        let glide = Glide(response: quick ? 0.24 : 0.32, damping: quick ? 0.92 : 0.84)
+        let glide = turns ? Glide(response: 0.3, damping: 0.96) : Glide(response: quick ? 0.24 : 0.32, damping: quick ? 0.92 : 0.84)
         move(to: f, showing: f, radius: 16, shadow: 1, centred: false, glide)
-        // The picture lies still where it belongs, and the window over it moves.
-        before.position.x += stage.frame.minX - f.minX; before.position.y += stage.frame.minY - f.minY
+        before.position.y += was.minY - f.minY
         stage.frame = f
+        if turns {
+            let last = slot
+            slot = way > 0 ? last + was.width : last - f.width
+            for o in leaving where o.x < slot + f.width && o.x + o.width > slot { o.picture.removeFromSuperlayer() }
+            leaving = leaving.filter { $0.picture.superlayer != nil } + [(before, last, was.width)]
+            settle()
+            strip.addSublayer(words)
+            strip.position.x = -slot
+            glide.add("position.x", from: was.minX - f.minX, to: stage)
+            glide.add("position.x", from: slot - last, to: strip)
+            before.opacity = 0; before.fade(from: 1, over: 0.2)
+            words.fade(from: 0, over: 0.08)
+            Task { try? await Task.sleep(for: .seconds(0.26 * Demo.slow)); before.removeFromSuperlayer() }
+            CATransaction.commit()
+            return setAccessibilityHidden(false)
+        }
         settle()
-        stage.addSublayer(words)
+        strip.addSublayer(words)
+        before.position.x += was.minX - f.minX
         before.opacity = 0; before.fade(from: 1, over: 0.07)
         Task { try? await Task.sleep(for: .milliseconds(140)); before.removeFromSuperlayer() }
         let a = CABasicAnimation(keyPath: "opacity"); a.fromValue = 0; a.toValue = 1; a.duration = (quick ? 0.09 : 0.16) * Demo.slow; words.add(a, forKey: "arrive")
