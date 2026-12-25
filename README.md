@@ -21,6 +21,8 @@ A row of islands in place of the Mac's Dock, in a warm brown, the colour of your
 | Devices | headphones, mouse and keyboard, and how full they are | connect and disconnect |
 | AI limits | how full Claude's and Codex's windows are | both limits, when they reset, when they run out at this pace |
 | GitHub | today, and the last seven days | the year, your streaks. It needs only a name |
+| LeetCode | your days in a row. The flame is lit once you have handed something in today | the year, your longest run, and the problem of the day. It needs only a name |
+| Contests | the next one, and how long until it starts | what is coming on LeetCode and Codeforces, soonest first. The pill reminds you 15 and 5 minutes before |
 | Screen time | the day so far | which apps it went to, and the week |
 | Localhost | the first dev server running | all of them, by project. Open or stop them |
 | Colour picker | the last colour | pick from the screen; HEX, RGB, HSL, OKLCH or SwiftUI, and its contrast |
@@ -122,7 +124,8 @@ then falls away by itself and the rest goes on.
 
 ## What goes online
 
-The forecast (Open-Meteo), and your public GitHub page if you give a name. File names stay in memory on this Mac.
+The forecast (Open-Meteo), your public GitHub and LeetCode pages if you give a name, and the lists of
+coming contests from LeetCode and Codeforces. File names stay in memory on this Mac.
 
 ## Looking at one state
 
