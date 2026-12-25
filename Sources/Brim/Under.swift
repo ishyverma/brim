@@ -206,3 +206,43 @@ final class Lining: NSPanel {
         }
     }
 }
+
+/// Keeps the pointer from the Dock.
+///
+/// The Dock is behind the bar, and yet it is told whenever the pointer passes over it, whatever lies on top, and then it names
+/// its apps. So Brim stands in between: of what macOS sends to the Dock, and to nobody else, it holds back the pointer's
+/// comings and goings around the bar. It takes the Accessibility permission, and ends with Brim.
+final class Hush {
+    static let shared = Hush()
+    private var tap: CFMachPort?, source: CFRunLoopSource?, pid: pid_t = 0
+    /// Where the Dock is not to hear of the pointer, from the top left of the screen. Read from the tap.
+    nonisolated(unsafe) static var area = CGRect.null
+    nonisolated(unsafe) static var port: CFMachPort?
+
+    /// 1 to 7 are clicks and movement, 8 and 9 the pointer coming and going. Swipes between desktops go to the Dock too, and
+    /// are none of Brim's business: they never pass through here.
+    private static let wanted = (1...9).reduce(CGEventMask(0)) { $0 | 1 << CGEventMask($1) }
+
+    /// The Dock starts anew now and then, and is somebody else each time.
+    func listen() {
+        let on = SystemDock.isUnder && AXIsProcessTrusted()
+        let now = on ? NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first?.processIdentifier ?? 0 : 0
+        guard now != pid || (tap.map { !CGEvent.tapIsEnabled(tap: $0) } ?? false) else { return }
+        end()
+        guard now != 0 else { return }
+        let made = CGEvent.tapCreateForPid(pid: now, place: .headInsertEventTap, options: .defaultTap, eventsOfInterest: Self.wanted, callback: { _, type, event, _ in
+            if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput { if let p = Hush.port { CGEvent.tapEnable(tap: p, enable: true) }; return nil }
+            return Hush.area.contains(event.location) ? nil : Unmanaged.passUnretained(event)
+        }, userInfo: nil)
+        guard let made else { return }
+        pid = now; tap = made; Self.port = made
+        source = CFMachPortCreateRunLoopSource(nil, made, 0)
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        CGEvent.tapEnable(tap: made, enable: true)
+    }
+    func end() {
+        if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
+        if let tap { CFMachPortInvalidate(tap) }
+        tap = nil; source = nil; Self.port = nil; pid = 0
+    }
+}
