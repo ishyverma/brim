@@ -39,7 +39,7 @@ export function AccordionTrigger({
         <svg
           viewBox="0 0 16 16"
           aria-hidden="true"
-          className="size-4 shrink-0 fill-none stroke-current stroke-2 transition-transform duration-250 ease-out group-data-[state=open]:-scale-y-100"
+          className="size-4 shrink-0 fill-none stroke-current stroke-2 transition-transform duration-180 ease-out group-data-[state=open]:-scale-y-100"
         >
           <path
             d="M3 6l5 5 5-5"
@@ -61,7 +61,7 @@ export function AccordionContent({
   return (
     <Primitive.Content
       data-slot="accordion-content"
-      className="overflow-hidden data-[state=closed]:animate-[accordion-up_200ms_var(--ease-out)] data-[state=open]:animate-[accordion-down_260ms_var(--ease-out)]"
+      className="overflow-hidden data-[state=closed]:animate-[accordion-up_150ms_var(--ease-out)] data-[state=open]:animate-[accordion-down_200ms_var(--ease-out)]"
       {...props}
     >
       <div className={cn("max-w-[60ch] pb-6", className)}>{children}</div>

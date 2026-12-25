@@ -149,7 +149,7 @@
 @custom-variant hover-fine (@media (hover: hover) and (pointer: fine));
 
 @utility press {
-  transition: transform 160ms var(--ease-out);
+  transition: transform 120ms var(--ease-out);
   &:active {
     transform: scale(0.97);
   }
@@ -215,8 +215,8 @@
 /* In the island at the top. */
 .tile {
   transition:
-    background-color 180ms ease,
-    transform 160ms var(--ease-out);
+    background-color 120ms ease,
+    transform 120ms var(--ease-out);
   &:active {
     transform: scale(0.98);
   }
@@ -226,7 +226,7 @@
 .mark {
   transform-box: fill-box;
   transform-origin: center;
-  transition: transform 420ms var(--ease-open);
+  transition: transform 280ms var(--ease-open);
 }
 @media (hover: hover) and (pointer: fine) {
   .group:hover .mark:first-child {
@@ -244,8 +244,8 @@
 .line {
   background: linear-gradient(currentColor, currentColor) no-repeat right bottom 0.35em / 0 1.5px;
   transition:
-    background-size 260ms var(--ease-out),
-    color 180ms ease;
+    background-size 180ms var(--ease-out),
+    color 120ms ease;
 }
 @media (hover: hover) and (pointer: fine) {
   .line:hover {
@@ -257,8 +257,8 @@
 /* The sheet at the end, and the two strips of washi that hold it. It settles first, and they are pressed on as it does. */
 .sheet {
   transition:
-    transform 700ms var(--ease-out),
-    opacity 400ms ease;
+    transform 450ms var(--ease-out),
+    opacity 250ms ease;
 }
 .washi {
   --torn: polygon(
@@ -285,14 +285,14 @@
     color-mix(in oklab, var(--color-lamp) 82%, transparent);
   rotate: var(--lean);
   transition:
-    transform 380ms var(--ease-open),
+    transform 240ms var(--ease-open),
     opacity 120ms ease;
 }
 .washi:first-of-type {
-  transition-delay: 380ms;
+  transition-delay: 230ms;
 }
 .washi:nth-of-type(2) {
-  transition-delay: 500ms;
+  transition-delay: 300ms;
 }
 @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
   [data-laid="no"] .sheet {
@@ -309,7 +309,7 @@
 .pebble {
   position: absolute;
   z-index: -5;
-  animation: set-down 320ms var(--ease-open);
+  animation: set-down 220ms var(--ease-open);
 }
 @keyframes set-down {
   from {

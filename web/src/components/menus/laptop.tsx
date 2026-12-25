@@ -119,7 +119,7 @@ export function Laptop() {
                 className={cn(
                   "stone absolute top-10 w-60 origin-top rounded-2xl p-1.5 transition-[opacity,transform] ease-out max-sm:!left-0 max-sm:w-54",
                   open === n
-                    ? "scale-y-100 opacity-100 duration-200"
+                    ? "scale-y-100 opacity-100 duration-140"
                     : "pointer-events-none invisible scale-y-90 opacity-0 duration-75",
                 )}
                 style={{ left: [0, 58, 100, 146, 210][n] }}
@@ -170,7 +170,7 @@ export function Laptop() {
         <p
           aria-live="polite"
           className={cn(
-            "stone absolute bottom-6 left-1/2 -translate-x-1/2 rounded-full px-5 py-2.5 font-semibold whitespace-nowrap transition-opacity duration-200",
+            "stone absolute bottom-6 left-1/2 -translate-x-1/2 rounded-full px-5 py-2.5 font-semibold whitespace-nowrap transition-opacity duration-140",
             !picked && "opacity-0",
           )}
         >

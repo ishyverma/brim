@@ -33,7 +33,7 @@ export const Does = () => (
   <div className="grid grid-cols-4 gap-2 p-2 pt-1">
     <Tile href="#menus" name="Menus" words="Beside the notch, one press away" className="col-span-2">
       <span className="relative flex rounded-full bg-bark-deep p-1 text-[0.8125rem] font-medium">
-        <span className="absolute inset-y-1 left-1 w-14 rounded-full bg-white/14 transition-transform duration-500 ease-in-out hover-fine:group-hover:translate-x-42" />
+        <span className="absolute inset-y-1 left-1 w-14 rounded-full bg-white/14 transition-transform duration-300 ease-in-out hover-fine:group-hover:translate-x-42" />
         {menus.map((menu, n) => (
           <span key={menu} className={cn("relative w-14 py-1.5 text-center", n === 0 && "font-bold")}>
             {menu}
@@ -51,7 +51,7 @@ export const Does = () => (
           pathLength="100"
           strokeLinecap="round"
           strokeDasharray="100"
-          className="stroke-lamp transition-[stroke-dashoffset] duration-700 ease-out [stroke-dashoffset:32] hover-fine:group-hover:[stroke-dashoffset:4]"
+          className="stroke-lamp transition-[stroke-dashoffset] duration-400 ease-out [stroke-dashoffset:32] hover-fine:group-hover:[stroke-dashoffset:4]"
         />
       </svg>
       <span className="absolute text-lg font-semibold tabular-nums">25</span>
@@ -70,7 +70,7 @@ export const Does = () => (
           loading="lazy"
           decoding="async"
           className={cn(
-            "absolute h-17 w-26 rounded-xl object-cover shadow-[0_4px_12px_-4px_rgb(0_0_0/0.6)] transition-transform duration-500 ease-open",
+            "absolute h-17 w-26 rounded-xl object-cover shadow-[0_4px_12px_-4px_rgb(0_0_0/0.6)] transition-transform duration-320 ease-open",
             n === 0 &&
               "-translate-x-13 -rotate-6 hover-fine:group-hover:-translate-x-27 hover-fine:group-hover:rotate-0",
             n === 1 && "z-1",
@@ -91,7 +91,7 @@ export const Does = () => (
           <span
             key={width}
             className={cn(
-              "absolute inset-x-0 bottom-0 flex h-11 flex-col justify-center gap-1.5 rounded-[10px] bg-[#f6eee1] px-3 shadow-[0_2px_8px_-2px_rgb(0_0_0/0.5)] transition-transform duration-450 ease-open",
+              "absolute inset-x-0 bottom-0 flex h-11 flex-col justify-center gap-1.5 rounded-[10px] bg-[#f6eee1] px-3 shadow-[0_2px_8px_-2px_rgb(0_0_0/0.5)] transition-transform duration-300 ease-open",
               n === 0 && "-translate-y-5 scale-90 opacity-60 hover-fine:group-hover:-translate-y-8",
               n === 1 && "-translate-y-2.5 scale-95 opacity-80 hover-fine:group-hover:-translate-y-4",
               n === 2 && "hover-fine:group-hover:translate-y-1",

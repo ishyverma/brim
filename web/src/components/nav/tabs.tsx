@@ -75,8 +75,8 @@ export function Tabs() {
       className={cn(
         "fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] transition-[translate,visibility] md:hidden short:hidden",
         here
-          ? "visible translate-y-0 duration-500 ease-open"
-          : "invisible translate-y-[calc(100%+1rem)] duration-300 ease-out",
+          ? "visible translate-y-0 duration-320 ease-open"
+          : "invisible translate-y-[calc(100%+1rem)] duration-200 ease-out",
       )}
     >
       <ul
@@ -97,7 +97,7 @@ export function Tabs() {
                 aria-current={section === place.id ? "location" : undefined}
                 onClick={() => setGoing(place.id)}
                 className={cn(
-                  "flex h-11 items-center justify-center rounded-full px-2 transition-[background-color,color,scale] duration-250 ease-out active:scale-95",
+                  "flex h-11 items-center justify-center rounded-full px-2 transition-[background-color,color,scale] duration-160 ease-out active:scale-95",
                   on ? "bg-white/14 px-3 text-lamp max-[22rem]:px-2" : "text-white/75 max-[22rem]:px-1",
                 )}
               >
@@ -112,7 +112,7 @@ export function Tabs() {
                 </svg>
                 <span
                   className={cn(
-                    "grid text-[0.9375rem] font-semibold text-white transition-[grid-template-columns,opacity] duration-350 ease-close max-[22rem]:text-[0.8125rem]",
+                    "grid text-[0.9375rem] font-semibold text-white transition-[grid-template-columns,opacity] duration-220 ease-close max-[22rem]:text-[0.8125rem]",
                     on ? "grid-cols-[1fr] opacity-100" : "grid-cols-[0fr] opacity-0",
                   )}
                 >

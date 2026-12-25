@@ -43,7 +43,7 @@ export function Shredder() {
         // First to the mouth of the machine, square to it, then through at one steady speed on both sides of the blades.
         await paper.animate(
           { transform: ["none", "rotate(0deg) translateY(0px)"] },
-          { duration: 160, easing: "cubic-bezier(0.23, 1, 0.32, 1)", fill: "forwards" },
+          { duration: 120, easing: "cubic-bezier(0.23, 1, 0.32, 1)", fill: "forwards" },
         ).finished;
         const down = paper.animate(
           { transform: ["translateY(0px)", `translateY(${HEIGHT + 24}px)`] },
@@ -64,7 +64,7 @@ export function Shredder() {
             },
             {
               delay: FEED + ((k * 37) % 120),
-              duration: 760,
+              duration: 560,
               easing: "cubic-bezier(0.45, 0.05, 0.75, 0.6)",
               fill: "forwards",
             },
@@ -72,7 +72,7 @@ export function Shredder() {
         });
         await down.finished;
       }
-      await new Promise((done) => setTimeout(done, 700));
+      await new Promise((done) => setTimeout(done, 480));
     }
     setState("empty");
   };
@@ -98,7 +98,7 @@ export function Shredder() {
             className={cn("absolute inset-x-6 bottom-0", state === "empty" && reduced && "hidden")}
           >
             <div
-              className={cn("transition-transform duration-300 ease-out", state === "full" && clip.tilt)}
+              className={cn("transition-transform duration-200 ease-out", state === "full" && clip.tilt)}
               style={{
                 transform: state === "full" ? undefined : "none",
                 translate: state === "full" ? `0 ${(n - 2) * 13}px` : "0 0",

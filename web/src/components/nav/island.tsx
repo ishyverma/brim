@@ -45,7 +45,7 @@ function Word({ name, menu, open }: { name: string; menu: boolean; open: boolean
           viewBox="0 0 12 12"
           aria-hidden="true"
           className={cn(
-            "mt-0.5 size-2.5 fill-none stroke-current stroke-2 opacity-70 transition-transform duration-250 ease-out",
+            "mt-0.5 size-2.5 fill-none stroke-current stroke-2 opacity-70 transition-transform duration-180 ease-out",
             open && "-scale-y-100",
           )}
         >
@@ -143,12 +143,12 @@ export function Island({ does, why }: IslandProps) {
     if (event.pointerType !== "mouse") return;
     setUnder(at);
     // The first one waits to see that it is meant. After that they follow the pointer.
-    soon(open ? 50 : 110, () => show(at));
+    soon(open ? 20 : 60, () => show(at));
   };
   const leave = (event: PointerEvent) => {
     if (event.pointerType !== "mouse") return;
     setUnder(null);
-    soon(180, () => hide());
+    soon(140, () => hide());
   };
   const press = (event: MouseEvent, at: number) => {
     const byKey = event.detail === 0;
@@ -205,8 +205,8 @@ export function Island({ does, why }: IslandProps) {
           className={cn(
             "stone absolute top-0 left-1/2 -translate-x-1/2 overflow-hidden",
             open
-              ? "shadow-[0_24px_60px_-20px_rgb(30_15_5/0.75)] duration-420 ease-close"
-              : "shadow-[0_8px_24px_-10px_rgb(30_15_5/0.6)] duration-320 ease-close",
+              ? "shadow-[0_24px_60px_-20px_rgb(30_15_5/0.75)] duration-260 ease-close"
+              : "shadow-[0_8px_24px_-10px_rgb(30_15_5/0.6)] duration-200 ease-close",
           )}
           style={{
             width,
@@ -235,7 +235,7 @@ export function Island({ does, why }: IslandProps) {
                 className={cn(
                   "absolute left-1/2 max-h-[calc(100svh-5rem)] overflow-y-auto text-white transition-[opacity,translate,visibility] ease-close group-data-still/island:transition-none",
                   shown ? "visible opacity-100" : "invisible opacity-0",
-                  open ? "duration-420" : "duration-150",
+                  open ? "duration-260" : "duration-100",
                 )}
                 style={{
                   top: ROW,
@@ -293,7 +293,7 @@ export function Island({ does, why }: IslandProps) {
           <span
             ref={light}
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 flex items-center bg-[#544740] p-1.5 text-lamp opacity-0 transition-[clip-path,opacity,background-color] duration-360 ease-close group-has-[.word:active]/row:bg-[#66594f] data-[on=yes]:opacity-100 max-md:hidden"
+            className="pointer-events-none absolute inset-0 flex items-center bg-[#544740] p-1.5 text-lamp opacity-0 transition-[clip-path,opacity,background-color] duration-220 ease-close group-has-[.word:active]/row:bg-[#66594f] data-[on=yes]:opacity-100 max-md:hidden"
           >
             <span className={cn(brand, "invisible")}>
               <Sign />

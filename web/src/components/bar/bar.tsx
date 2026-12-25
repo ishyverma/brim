@@ -42,7 +42,7 @@ export function Bar({ shown }: BarProps) {
               "stone relative shrink-0 overflow-hidden",
               !phone && !isOpen && "max-sm:hidden",
               open && !isOpen && "max-sm:hidden",
-              isOpen ? "duration-600 ease-open" : "duration-450 ease-close",
+              isOpen ? "duration-400 ease-open" : "duration-300 ease-close",
               id === "apps" && "w-41 max-[23rem]:w-29 sm:w-67",
             )}
             style={size}
@@ -57,7 +57,7 @@ export function Bar({ shown }: BarProps) {
                   aria-controls={`card-${id}`}
                   onClick={() => setChosen({ for: shown, card: isOpen ? null : id })}
                   className={cn(
-                    "absolute bottom-0 left-1/2 flex h-15 -translate-x-1/2 items-center justify-center gap-2.5 rounded-full text-base font-semibold whitespace-nowrap transition-[opacity,background-color] duration-200 hover:bg-white/7",
+                    "absolute bottom-0 left-1/2 flex h-15 -translate-x-1/2 items-center justify-center gap-2.5 rounded-full text-base font-semibold whitespace-nowrap transition-[opacity,background-color] duration-150 hover:bg-white/7",
                     isOpen && "pointer-events-none opacity-0 duration-75",
                   )}
                   style={{ width: rest }}
@@ -73,7 +73,7 @@ export function Bar({ shown }: BarProps) {
                   className={cn(
                     "absolute bottom-0 left-1/2 flex -translate-x-1/2 flex-col p-5 text-base transition-[opacity,filter] ease-out",
                     isOpen
-                      ? "opacity-100 blur-none delay-70 duration-300"
+                      ? "opacity-100 blur-none delay-40 duration-200"
                       : "pointer-events-none opacity-0 blur-[8px] duration-100",
                   )}
                   style={{ width: `min(${card.width}px, calc(100vw - 2.5rem))`, height: card.height }}
