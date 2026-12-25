@@ -223,6 +223,8 @@ nonisolated enum WindowServer {
     private static let get = function("SLSGetDockRectWithReason", as: (@convention(c) (Int32, UnsafeMutablePointer<CGRect>, UnsafeMutablePointer<Int32>) -> Int32).self)
     private static let alpha = function("SLSSetMenuBarInsetAndAlpha", as: (@convention(c) (Int32, Double, Double, Float) -> Int32).self)
     static let canHideMenuBar = alpha != nil
+    private typealias Heard = @convention(c) (UInt32, UnsafeMutableRawPointer?, Int, UnsafeMutableRawPointer?, Int32) -> Void
+    private static let listen = function("SLSRegisterConnectionNotifyProc", as: (@convention(c) (Int32, Heard, UInt32, UnsafeMutableRawPointer?) -> Int32).self)
 
     /// Where the Dock is, from the top left. Without height it is hidden.
     static var dock: CGRect? { var now = CGRect.zero, reason: Int32 = 0; return get.flatMap { $0(me, &now, &reason) == 0 ? now : nil } }
@@ -254,6 +256,21 @@ nonisolated enum WindowServer {
     static func lift(_ on: Bool) { if let place { _ = raise?(me, place, on ? 1 : 0) } }
     /// Another app has the whole screen.
     static var isFullScreen: Bool { guard let active, let kind else { return false }; return kind(me, active(me)) == 4 }
+
+    /// Every window that comes to a desktop or leaves one, by its number: true when it comes.
+    @MainActor static func hear(_ tell: @escaping @MainActor (Bool, CGWindowID) -> Void) {
+        guard let listen else { return }
+        told = tell
+        for event in [came, went] {
+            _ = listen(me, { event, data, size, _, _ in
+                guard let data, size >= 12 else { return }
+                let id = data.loadUnaligned(fromByteOffset: 8, as: UInt32.self)
+                MainActor.assumeIsolated { WindowServer.told?(event == WindowServer.came, id) }
+            }, event, nil)
+        }
+    }
+    @MainActor private static var told: (@MainActor (Bool, CGWindowID) -> Void)?
+    private static let came: UInt32 = 1325, went: UInt32 = 1326
 
     /// Lasts only as long as Brim does: when it ends, however it ends, the menu bar is back.
     static func showMenuBar(_ on: Bool) { _ = alpha?(me, 0, 1, on ? 1 : 0) }
