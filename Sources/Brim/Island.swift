@@ -126,6 +126,8 @@ enum Face: Hashable { case tab(Tab), notice, search, switcher, drop, welcome }
     @ObservationIgnored private var opener: Widget?
 
     static let gap: CGFloat = 10, padding: CGFloat = 15
+    /// The apps and the pill stand a little taller than the rest.
+    static let taller: CGFloat = 4
     var barHeight: CGFloat { Prefs.shared.size.bar }
 
     // MARK: Size
@@ -181,9 +183,8 @@ enum Face: Hashable { case tab(Tab), notice, search, switcher, drop, welcome }
         if over > 0 { pitch = max(prefs.size.icon + 5, pitch - over / CGFloat(AppBar.shared.items.count + 2)) }
 
         let h = barHeight, tuck = Room.shared.tucked
-        /// The pill stands a little taller than the rest.
         func rect(_ w: Widget, _ x: CGFloat, _ width: CGFloat) -> CGRect {
-            let g: CGFloat = w == .pill ? 4 : 0
+            let g: CGFloat = w == .pill || w == .apps ? Self.taller : 0
             return CGRect(x: x.rounded(), y: (prefs.atTop ? canvas.height - margin - h : margin) - g / 2, width: width.rounded(), height: h + g)
         }
         // With islands on both sides the pill has the middle of the screen, for as long as they fit. Moved to an end, it

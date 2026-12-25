@@ -30,7 +30,7 @@ final class AppsView: NSView {
 
     private var pitch: CGFloat { Island.shared.pitch }
     private var side: CGFloat { min(Prefs.shared.size.icon, pitch - 3) }
-    private var bar: CGFloat { Island.shared.barHeight }
+    private var bar: CGFloat { Island.shared.barHeight + Island.taller }
     private var top: Bool { Prefs.shared.atTop }
     private func middle(_ n: Int) -> CGFloat { Self.inset + pitch * (CGFloat(n) + 0.5) }
     private var floor: CGFloat { (top ? Self.headroom : 0) + (bar - side) / 2 + 1 }
