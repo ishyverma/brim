@@ -97,6 +97,40 @@ import SwiftUI
     func toggleKeys() { if !isOn { return }; if view.spot != nil { close() } else { view.open(.menu(1)); view.key(.down) } }
 }
 
+/// Knows when Mission Control comes and goes, from the windows it is made of: one as large as the screen, for as long as it
+/// lasts, and the small pictures of windows, which are gone as soon as it begins to close.
+final class Overview {
+    static let shared = Overview()
+    private var isWatching = false, whole: CGWindowID?, small: Set<CGWindowID> = []
+
+    func watch() {
+        guard !isWatching else { return }
+        isWatching = true
+        WindowServer.hear { came, id in came ? Overview.shared.came(id) : Overview.shared.went(id) }
+    }
+    private func came(_ id: CGWindowID) {
+        guard let w = Self.window(id), w.owner == "WindowManager" else { return }
+        if w.layer == 19, w.size.width >= (Panel.screen?.frame.width ?? .infinity) { whole = id; small = []; Crown.shared.hold() }
+        else if whole != nil, w.layer == 0 { small.insert(id) }
+    }
+    private func went(_ id: CGWindowID) {
+        if id == whole { whole = nil; small = []; Crown.shared.hold(for: .milliseconds(400)); Crown.shared.view.bridge(false); return }
+        guard whole != nil, small.contains(id) else { return }
+        // They also move from one desktop to another, and are still there then. One that is going can be listed a little longer.
+        Task {
+            for _ in 0..<5 {
+                guard whole != nil, small.contains(id) else { return }
+                if Self.window(id) == nil { small.remove(id); Crown.shared.hold(); return Crown.shared.view.bridge(true) }
+                try? await Task.sleep(for: .milliseconds(10))
+            }
+        }
+    }
+    private static func window(_ id: CGWindowID) -> (owner: String, layer: Int, size: CGSize)? {
+        guard let w = (CGWindowListCopyWindowInfo([.optionIncludingWindow], id) as? [[String: Any]])?.first, let b = (w[kCGWindowBounds as String] as? NSDictionary).flatMap({ CGRect(dictionaryRepresentation: $0) }) else { return nil }
+        return (w[kCGWindowOwnerName as String] as? String ?? "", w[kCGWindowLayer as String] as? Int ?? 0, b.size)
+    }
+}
+
 /// Above the menu bar, along the top edge.
 final class CrownPanel: NSPanel {
     init() {
