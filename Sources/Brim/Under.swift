@@ -97,12 +97,23 @@ final class Lining: NSPanel {
         v.layer?.masksToBounds = true
         picture.contentsGravity = .resize
         tray.cornerCurve = .continuous
-        v.layer?.addSublayer(tray); v.layer?.addSublayer(picture); v.layer?.addSublayer(shadows)
+        v.layer?.addSublayer(patches); patches.mask = cut
+        patches.addSublayer(tray); patches.addSublayer(picture); patches.addSublayer(shadows)
+        // Said aloud: otherwise clicks and the pointer go through whatever is clear.
+        ignoresMouseEvents = false; acceptsMouseMovedEvents = true
         v.setAccessibilityElement(false)
     }
     /// The pointer ends here, or the Dock would name its apps through the gaps.
     private final class Quiet: NSView {
         override func acceptsFirstMouse(for _: NSEvent?) -> Bool { true }
+        override func updateTrackingAreas() {
+            super.updateTrackingAreas()
+            if trackingAreas.isEmpty { addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self)) }
+        }
+        // What moves over this moves over the bar.
+        override func mouseMoved(with _: NSEvent) { Panel.shared.glance() }
+        override func mouseEntered(with _: NSEvent) { Panel.shared.glance() }
+        override func mouseExited(with _: NSEvent) { Panel.shared.glance() }
         override func rightMouseDown(with e: NSEvent) { NSMenu.popUpContextMenu(Menu.bar(.pill), with: e, for: self) }
     }
     override var canBecomeKey: Bool { false }
