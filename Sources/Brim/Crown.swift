@@ -581,10 +581,18 @@ final class CrownView: NSView {
         let c = i.cells[n]
         // Down opens a menu, so that press, drag and let go works too.
         switch c.kind {
-        case .menu(let m): if spot == .menu(m) { pressed = nil; i.dip(n, false); close() } else { open(.menu(m)) }
-        case .rest: if spot == .rest { pressed = nil; i.dip(n, false); close() } else { open(.rest) }
+        case .menu(let m): toggle(.menu(m))
+        case .rest: toggle(.rest)
+        case .brim: toggle(.brim)
+        case .extra(let id): if Extras.shared.known[id]?.isEmpty == false { toggle(.extra(id)) } else { close() }
         default: break
         }
+    }
+    private func toggle(_ s: Spot) {
+        guard s == spot else { return open(s) }
+        if let was = pressed { was.isle.dip(was.n, false) }
+        pressed = nil
+        close()
     }
     override func mouseDragged(with _: NSEvent) { moved(.leftMouseDragged) }
     override func mouseUp(with e: NSEvent) {
