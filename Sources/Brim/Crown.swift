@@ -389,6 +389,8 @@ final class CrownView: NSView {
         card.layer?.zPosition = 5; for (n, m) in menus.enumerated() { m.layer?.zPosition = 6 + CGFloat(n) }
         CATransaction.commit()
         updateThrough()
+        // What lies under a resting pointer may be something else now.
+        if !Demo.isOn, wasNear, spot == nil, pressed == nil { moved(.mouseMoved) }
     }
 
     // MARK: Opening
