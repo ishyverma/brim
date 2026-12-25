@@ -648,6 +648,20 @@ final class FaceView: NSView {
         layer?.focus(from: 12, over: 0.36)
         Motion.opening.add("transform.translation.y", from: top ? 16 : -16, to: layer)
     }
+    /// The strip takes this one out at the side.
+    func turnAway() {
+        let a = Float(alphaValue)
+        show(false)
+        layer?.fade(from: a, over: 0.22)
+    }
+    /// And this one in at the other. Called back before it was quite gone, it is simply there again.
+    func turnUp(in f: CGRect) {
+        let a = Float(alphaValue)
+        if !Reel.isSeen(self) { layer?.removeAllAnimations(); layer?.filters = nil }
+        settle(in: f)
+        show(true)
+        layer?.fade(from: a, over: 0.1)
+    }
     func leave(quick: Bool) {
         let a = Float(alphaValue)
         show(false)
