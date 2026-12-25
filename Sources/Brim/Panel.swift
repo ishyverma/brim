@@ -62,7 +62,7 @@ final class Panel: NSPanel {
         let aside: CGFloat = Demo.arguments.contains("--aside") ? s.frame.width - 1 : 0
         let r = CGRect(x: s.frame.minX + aside, y: top ? s.frame.maxY - menu - height : s.frame.minY, width: s.frame.width, height: height)
         if frame != r { setFrame(r, display: true) }
-        Island.shared.fit(r.size, margin: top ? 6 : Demo.isOn || dock < 12 ? 8 : dock + 6)
+        Island.shared.fit(r.size, margin: top ? 6 : Demo.isOn || dock < 12 ? 6.5 : dock + 6)
         Room.shared.keep()
         checkDock()
         Crown.shared.place()

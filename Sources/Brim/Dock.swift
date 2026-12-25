@@ -304,7 +304,8 @@ nonisolated enum WindowServer {
 
     // MARK: Space
 
-    var reach: CGFloat { 8 + Island.shared.barHeight + 6 }
+    /// The apps' island is exactly as tall as the Dock is drawn, and in the same place: 4.5 points up, and 15 taller than its icons.
+    var reach: CGFloat { 4.5 + Island.shared.barHeight + Island.taller + 0.5 }
     /// Only where the Dock cannot lie under the bar: then the room is asked for here, and apps hear of it as they start.
     func keep() {
         guard !Demo.isOn, !SystemDock.isUnder, let screen = Panel.screen, let main = NSScreen.screens.first else { return }
