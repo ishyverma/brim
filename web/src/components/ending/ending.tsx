@@ -1,6 +1,7 @@
 import { Bar } from "@/components/bar/bar";
 
 import { Command } from "./command";
+import { Sheet } from "./sheet";
 
 /** The garden at night. */
 export function Ending() {
@@ -8,7 +9,7 @@ export function Ending() {
     <footer
       id="get"
       data-sand="#4d4b60"
-      className="flex min-h-svh flex-col bg-[linear-gradient(transparent,rgb(20_20_34/0.6)_22%)] pt-32 text-white md:pt-44"
+      className="flex min-h-svh flex-col overflow-x-clip bg-[linear-gradient(transparent,rgb(20_20_34/0.6)_22%)] pt-32 text-white md:pt-44"
     >
       <div data-calm="" className="wrap text-center">
         <h2 className="text-[clamp(2.6rem,8.500vw,6.500rem)] display">Leave it as you found it.</h2>
@@ -22,13 +23,10 @@ export function Ending() {
           <code className="font-mono">xcode-select --install</code>
         </p>
       </div>
-      <div className="mt-auto pt-24 pb-14">
+      <div className="mt-auto pt-24 pb-20 md:pb-24">
         <Bar shown={null} />
       </div>
-      <div className="wrap flex flex-wrap justify-between gap-x-8 gap-y-2 pb-6 text-[0.9375rem] text-white/85">
-        <p>Not made by Apple, and full of admiration for the Dock.</p>
-        <p>Paintings by Van Gogh, Hokusai, Bierstadt and Church</p>
-      </div>
+      <Sheet />
     </footer>
   );
 }
