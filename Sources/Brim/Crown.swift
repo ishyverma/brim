@@ -787,6 +787,7 @@ final class CrownView: NSView {
 
     // MARK: For pictures and checks
 
+    func show(extra id: String) { open(id == "brim" ? .brim : .extra(id)) }
     func show(menu n: Int, row: Int?) {
         open(.menu(n))
         if let row { menus[0].point(row); if menus[0].list[row].hasMore { openMore(menus[0], row, first: true) } }

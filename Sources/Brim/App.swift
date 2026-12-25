@@ -86,7 +86,7 @@ enum Demo {
         for run in 1...runs {
             trail = []
             for _ in 0..<Int.random(in: 1...4) {
-                switch Int.random(in: 0..<16) {
+                switch Int.random(in: 0..<17) {
                 case 0, 1: trail.append("search"); if island.surface != .search { island.toggleSearch() }; search.query = words.randomElement()!
                 case 2, 3: let t = Tab.allCases.randomElement()!; trail.append(t.rawValue); island.open(t)
                 case 4: trail.append("switcher"); Switcher.shared.demo(); if Bool.random() { Switcher.shared.demoType(["m", "pa", "zzz", ""].randomElement()!) }; Switcher.shared.move(1)
@@ -95,6 +95,7 @@ enum Demo {
                 case 13: let k = [Crown.Key.down, .right, .left, .up, .down, .away].randomElement()!; trail.append("key \(k)"); strip.key(k)
                 case 14: let t = [Tab.wifi, .bluetooth, .sound, .battery, .today].randomElement()!; trail.append("strip " + t.rawValue); strip.open(.tab(t))
                 case 15: trail.append("strip closes"); strip.close(); if Bool.random() { Prefs.shared.showsExtras.toggle() }
+                case 16: let x = (Extras.shared.items.map(\.id) + ["brim"]).randomElement()!; trail.append("icon " + x); strip.show(extra: x)
                 case 5: trail.append("drop"); island.show(.drop)
                 case 8: trail.append("hover"); island.show(.rest); Bar.shared.apps.pointer(.random(in: 20...300)); try? await Task.sleep(for: .milliseconds(Int.random(in: 10...300))); Bar.shared.apps.pointer(nil)
                 case 6: trail.append("notice"); island.show(.rest); island.announce(.added("Copied 43.2"))
@@ -196,6 +197,11 @@ enum Demo {
                 try? await Task.sleep(for: .seconds(0.6))
                 if let n = value("--menu").flatMap(Int.init) { Crown.shared.view.show(menu: n, row: value("--row-at").flatMap(Int.init)) }
                 if let t = value("--tab").flatMap(Tab.init) { Crown.shared.open(t) }
+                // One after another, to see how a page turns: --then wifi,battery --gap 0.2
+                for t in (value("--then") ?? "").split(separator: ",") {
+                    try? await Task.sleep(for: .seconds((Double(value("--gap") ?? "") ?? 0.8) * slow))
+                    if t == "x" { Crown.shared.close() } else if t == "brim" || Extras.shared.ref(String(t)) != nil { Crown.shared.view.show(extra: String(t)) } else if let n = Int(t) { Crown.shared.view.show(menu: n, row: nil) } else if let t = Tab(rawValue: String(t)) { Crown.shared.open(t) }
+                }
             case "push":
                 // Presses things on the Brim that is running, by the names VoiceOver has for them, one after another.
                 guard let live = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "").first(where: { $0 != .current }) else { return NSApp.terminate(nil) }
