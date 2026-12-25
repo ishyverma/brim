@@ -25,6 +25,15 @@ Next.js, Tailwind CSS, Motion and shadcn/ui, exported as plain files.
 
 It draws only when something has moved. The sand arrives after the words, which are all in the HTML.
 
+## Getting about
+
+`src/components/nav` is one island at the top, and on a phone a row of signs under the thumb.
+
+- A menu is not something beside the bar: the island grows into it, and from one to the next its pages turn to the side the pointer goes.
+- Everything that moves is a CSS transition, so it can change its mind halfway. From the keyboard nothing is animated.
+- `places.ts` is the list of parts. Both bars and the light that shows where you are read it.
+- The sheet at the end (`ending/sheet.tsx`) lies in the sand like a stone, held by two strips of washi.
+
 ## The rest
 
 - `src/components/bar` is the bar. An island grows into its card, with the two springs the app uses (`--ease-open`, `--ease-close`).
