@@ -347,3 +347,63 @@ enum Demo {
         }
     }
 }
+
+/// Moves the real pointer, for checks that nothing else can make. Waits until nobody is using it, and puts it back.
+enum Hands {
+    private static func idle() -> Double { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!) }
+    private static func post(_ k: CGEventType, _ p: CGPoint) { CGEvent(mouseEventSource: nil, mouseType: k, mouseCursorPosition: p, mouseButton: .left)?.post(tap: .cghidEventTap) }
+    private static func wait(_ ms: Int) async { try? await Task.sleep(for: .milliseconds(ms)) }
+    private static func windows() -> [(owner: String, layer: Int, id: CGWindowID, frame: CGRect)] {
+        (CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []).map {
+            (($0[kCGWindowOwnerName as String] as? String) ?? "", ($0[kCGWindowLayer as String] as? Int) ?? 0, ($0[kCGWindowNumber as String] as? CGWindowID) ?? 0, ($0[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) } ?? .zero)
+        }
+    }
+    private static let picture = dlsym(dlopen(nil, RTLD_LAZY), "CGWindowListCreateImage").map { unsafeBitCast($0, to: (@convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?).self) }
+    private static func photograph(_ name: String, in folder: String) {
+        guard let w = windows().first(where: { $0.owner == "Brim" && $0.frame.minY < 1 && $0.frame.width > 1000 && $0.frame.height > 300 }), let i = picture?(CGRect(x: w.frame.midX, y: 0, width: w.frame.width / 2, height: 640), 8, w.id, 1)?.takeRetainedValue() else { return print("no strip to photograph") }
+        try? NSBitmapImageRep(cgImage: i).representation(using: .png, properties: [:])?.write(to: URL(filePath: folder).appending(path: name + ".png"))
+    }
+    static func run(_ taps: [Double]?, out: String? = nil) async {
+        let end = Date.now + 1500
+        while idle() < 4 { if .now > end { print("busy"); return }; await wait(250) }
+        let home = CGEvent(source: nil)?.location ?? .zero
+        defer { post(.mouseMoved, home) }
+        if let taps {
+            for (n, x) in taps.enumerated() {
+                let before = Set(windows().map(\.id)), p = CGPoint(x: x, y: 16)
+                post(.mouseMoved, p); await wait(120); post(.leftMouseDown, p); await wait(60); post(.leftMouseUp, p); await wait(1100)
+                let new = windows().filter { !before.contains($0.id) && $0.frame.height > 30 }
+                print("at \(Int(x)):", new.isEmpty ? "nothing" : new.map { "\($0.owner) layer \($0.layer) \($0.frame)" }.joined(separator: "; "), "| pointer", CGEvent(source: nil)?.location ?? .zero)
+                if let out { photograph("tap-\(n)", in: out) }
+                for down in [true, false] { CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: down)?.post(tap: .cghidEventTap) }
+                await wait(500)
+                if let out { photograph("tap-\(n)-after", in: out) }
+            }
+            return
+        }
+        guard let dock = windows().first(where: { $0.owner == "Dock" && $0.layer == 20 }), let rect = WindowServer.dock else { print("no Dock"); return }
+        // Anything drawn above its own place is a name.
+        func speaks() -> Bool {
+            guard let i = picture?(CGRect(x: rect.minX - 100, y: rect.minY - 64, width: rect.width + 200, height: 62), 8, dock.id, 1)?.takeRetainedValue() else { return false }
+            let b = NSBitmapImageRep(cgImage: i)
+            for y in stride(from: 0, to: b.pixelsHigh, by: 4) { for x in stride(from: 0, to: b.pixelsWide, by: 6) where (b.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.2 { return true } }
+            return false
+        }
+        var stops = 0, named = 0
+        func stop(_ what: String) async { await wait(220); stops += 1; if speaks() { named += 1; print("  a name:", what); post(.mouseMoved, CGPoint(x: rect.midX, y: 500)); await wait(350); if speaks() { print("    and it stays") } } }
+        // Straight down onto each height, then along it.
+        for y in [rect.minY - 8, rect.minY - 4, rect.minY - 2, rect.minY - 1, rect.minY, rect.minY + 1, rect.minY + 4, rect.midY, rect.maxY - 6, rect.maxY - 1] {
+            for x in [rect.minX + 24, rect.midX, rect.maxX - 24] {
+                post(.mouseMoved, CGPoint(x: x, y: rect.minY - 60)); await wait(30)
+                post(.mouseMoved, CGPoint(x: x, y: y)); await wait(20); post(.mouseMoved, CGPoint(x: x + 2, y: y)); await stop("dropped at \(Int(x)), \(y - rect.minY) from its top")
+            }
+        }
+        // In from the side, through the islands and the gaps.
+        for y in [rect.minY + 2, rect.midY, rect.maxY - 3] {
+            for x in stride(from: rect.minX - 200, to: rect.maxX + 60, by: 6) { post(.mouseMoved, CGPoint(x: x, y: y)); await wait(8) }
+            await stop("along \(y - rect.minY) from its top")
+        }
+        for w in windows() where w.frame.maxY > 900 && w.layer > 0 { print("  window", w.owner, w.layer, w.frame) }
+        print("pointer really moved:", abs((CGEvent(source: nil)?.location.y ?? 0) - home.y) > 0, "| the Dock named an app at \(named) of \(stops) stops")
+    }
+}
