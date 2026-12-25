@@ -227,6 +227,31 @@ enum Demo {
                     fflush(stdout); try? await Task.sleep(for: .seconds(Double(value("--gap") ?? "") ?? 1.6))
                 }
                 NSApp.terminate(nil)
+            case "sweep", "tap":
+                // With a real pointer, over a Brim that is running. `sweep`: does the Dock below ever draw more than itself?
+                // `tap --at 1170,1200`: clicks along the strip, and what opens.
+                // With `--out folder`, Brim's own strip is photographed after each click, and nothing of what is behind it.
+                await Hands.run(surface == "sweep" ? nil : (value("--at") ?? "").split(separator: ",").compactMap { Double($0) }, out: value("--out"))
+                fflush(stdout); NSApp.terminate(nil)
+            case "extras":
+                // What can be read of the menus behind other apps' icons, without opening them.
+                for a in NSWorkspace.shared.runningApplications where !(a.bundleIdentifier ?? "com.apple.").hasPrefix("com.apple.") {
+                    for r in MenuReader.extras(a.processIdentifier) {
+                        let t = ContinuousClock.now, e = MenuReader.entries(r)
+                        print(a.localizedName ?? "", "lines", e.count, t.duration(to: .now), e.prefix(6).map(\.title))
+                        // `--choose About`: the first line that has the word in it is pressed, as a click on it in the strip would.
+                        if let word = value("--choose"), a.localizedName == value("--app"), let l = e.first(where: { $0.title.contains(word) }) {
+                            func count() -> Int { (CGWindowListCopyWindowInfo([.optionOnScreenOnly], 0) as? [[String: Any]] ?? []).count { $0["kCGWindowOwnerPID"] as? pid_t == a.processIdentifier } }
+                            let before = count(); MenuReader.press(l.ref); try? await Task.sleep(for: .seconds(1.2)); print("  pressed", l.title, "| its windows", before, "→", count())
+                            // And what it opened is closed again.
+                            var w: CFTypeRef?, b: CFTypeRef?
+                            AXUIElementCopyAttributeValue(AXUIElementCreateApplication(a.processIdentifier), kAXWindowsAttribute as CFString, &w)
+                            for one in w as? [AXUIElement] ?? [] where AXUIElementCopyAttributeValue(one, kAXCloseButtonAttribute as CFString, &b) == .success { AXUIElementPerformAction(b as! AXUIElement, kAXPressAction as CFString) }
+                            try? await Task.sleep(for: .seconds(0.6)); print("  closed again:", count())
+                        }
+                    }
+                }
+                fflush(stdout); NSApp.terminate(nil)
             case "press":
                 // What an icon in the menu bar answers when it is pressed: windows that appear, and what the press returned.
                 for a in NSWorkspace.shared.runningApplications where a.localizedName?.localizedCaseInsensitiveContains(value("--app") ?? "?") == true {
