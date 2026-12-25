@@ -611,7 +611,16 @@ final class CrownView: NSView {
         case .tab(let t): if spot == .tab(t) { close() } else { open(.tab(t)) }
         case .brim: if !fromMouse { open(.brim) }
         case .fold: close(); Prefs.shared.showsExtras.toggle()
-        case .extra(let id): close(); if let x = Extras.shared.items.first(where: { $0.id == id }) { tap(x.ref) }
+        case .extra(let id):
+            // Already open since the button went down.
+            guard spot != .extra(id) else { return }
+            close()
+            Task {
+                // A menu is drawn here, under its icon. Only what has none is asked to open its own window.
+                let list = await Extras.shared.load(id)
+                guard spot == nil, let r = Extras.shared.ref(id) else { return }
+                if list.isEmpty { tap(r, extras.cells.firstIndex { $0.key == id }) } else { open(.extra(id)) }
+            }
         }
     }
     /// Many of these icons open something of their own instead of a menu, and that only answers to a real click. The menu
