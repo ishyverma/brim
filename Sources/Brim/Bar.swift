@@ -75,7 +75,7 @@ final class Bar: NSView {
             // The open pill covers its neighbours; the icons may rise over theirs.
             isle.layer?.zPosition = isPill && content != nil ? 3 : held ? 4 : w == .apps ? 2 : 1
             if !isle.here, let from = nearest(to: f, in: old) { isle.bud(from: from) }
-            isle.place(f, home: home, face: isPill ? content : nil, covered: island.card.map { $0.grows && $0.root == w } ?? false, glide: held ? nil : glide)
+            isle.place(f, home: home, face: isPill ? content : nil, glide: held ? nil : glide)
         }
         if let c = island.card {
             let way: CGFloat = turns ? ((island.homes[c.from]?.midX ?? 0) - (last.flatMap { island.homes[$0.from]?.midX } ?? 0)).sign(of: 1) : 0
@@ -366,7 +366,6 @@ final class IsleView: BodyView {
     let apps: AppsView?
     private(set) var face: FaceView?
     private(set) var here = false
-    private var isCovered = false
 
     init(_ w: Widget, on ground: CALayer) {
         widget = w
@@ -394,7 +393,7 @@ final class IsleView: BodyView {
     /// Starts inside its neighbour, to part from it like a drop.
     func bud(from f: CGRect) { set(f, radius: f.height / 2); alphaValue = 0 }
 
-    func place(_ f: CGRect, home: CGRect, face next: FaceView?, covered: Bool, glide: Glide?) {
+    func place(_ f: CGRect, home: CGRect, face next: FaceView?, glide: Glide?) {
         let opened = face, first = !here
         if first { here = true; blob.isHidden = false; alphaValue = 1; layer?.fade(from: 0, over: 0.3) }
         let open = next != nil, tall = f.height > 80
@@ -422,14 +421,6 @@ final class IsleView: BodyView {
                 next.arrive(quick: quick)
             }
         } else { next?.settle(in: f) }
-        // Its card has grown out of it and lies over it.
-        if next == nil, opened == nil, covered != isCovered, let rest {
-            let a = Float(rest.alphaValue)
-            rest.alphaValue = covered ? 0 : 1
-            rest.layer?.fade(from: a, over: covered ? 0.08 : 0.22)
-            if !covered { rest.layer?.focus(from: 6, over: 0.3) }
-        }
-        isCovered = covered
         // Search starts as a single line and grows, so the depths follow the size and not the opening.
         depths.set(open && tall, in: open ? f : nil)
         line?.follow(f, shown: !open, glide)
@@ -453,7 +444,7 @@ final class IsleView: BodyView {
         if let d = drift(from: want, showing: f == nil ? Island.shared.homes[widget]!.origin : want.origin) { return "\(widget) \(d)" }
         if face?.face != f { return "\(widget) shows \(String(describing: face?.face)), should show \(String(describing: f))" }
         if let l = face?.layer?.presentation(), l.opacity < 0.98 { return "\(widget)'s panel is at \(l.opacity)" }
-        if let l = rest?.layer?.presentation(), abs(l.opacity - (f == nil && !isCovered ? 1 : 0)) > 0.02 { return "\(widget)'s resting content is at \(l.opacity)" }
+        if let l = rest?.layer?.presentation(), abs(l.opacity - (f == nil ? 1 : 0)) > 0.02 { return "\(widget)'s resting content is at \(l.opacity)" }
         return nil
     }
 }
