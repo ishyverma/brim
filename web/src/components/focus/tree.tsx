@@ -1,9 +1,9 @@
 "use client";
 
-import { useScroll } from "motion/react";
 import { type ReactNode, useEffect, useRef } from "react";
 
 import { useNear } from "@/lib/use-near";
+import { useProgress } from "@/lib/progress";
 import { useReduced } from "@/lib/use-media";
 
 import { draw, plant } from "./banyan";
@@ -16,14 +16,14 @@ export function Tree({ children }: { children: ReactNode }) {
   const time = useRef<HTMLSpanElement>(null);
   const live = useNear(section, "200px", true);
   const reduced = useReduced();
-  const { scrollYProgress } = useScroll({ target: section, offset: ["start 45%", "end end"] });
+  const progress = useProgress(section, 0.45);
 
   useEffect(() => {
     const element = canvas.current;
     const context = element?.getContext("2d");
     if (!live || !element || !context) return;
     const strands = plant();
-    let grown = reduced ? 1 : scrollYProgress.get();
+    let grown = reduced ? 1 : progress.value;
     let frame = 0;
     let shown = "";
     let size = { width: 0, height: 0 };
@@ -38,7 +38,7 @@ export function Tree({ children }: { children: ReactNode }) {
       if (reduced) frame = requestAnimationFrame(step);
     };
     const step = (now: number) => {
-      const target = reduced ? 1 : Math.min(1, scrollYProgress.get() * 1.08);
+      const target = reduced ? 1 : Math.min(1, progress.value * 1.08);
       grown += (target - grown) * 0.14;
       const turn = 0.62 + (reduced ? 0 : now / 26000 + grown * 0.5);
       const key = `${grown.toFixed(4)} ${turn.toFixed(3)}`;
@@ -59,7 +59,7 @@ export function Tree({ children }: { children: ReactNode }) {
       cancelAnimationFrame(frame);
       observer.disconnect();
     };
-  }, [live, reduced, scrollYProgress]);
+  }, [live, reduced, progress]);
 
   return (
     <section
