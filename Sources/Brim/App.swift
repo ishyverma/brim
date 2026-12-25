@@ -288,6 +288,9 @@ enum Demo {
             case "card":
                 // Where a card is, to cut it out of a picture.
                 if let t = Tab(rawValue: value("--tab") ?? "") { island.open(t); if let f = island.card?.frame { print("card \(Int(f.minX)) \(Int(island.canvas.height - f.maxY)) \(Int(f.width)) \(Int(f.height))"); fflush(stdout) } }
+            case "peeks":
+                // Resting on one app after another.
+                for n in [2, 4, 6] { let a = Bar.shared.apps; a.peekDemo(n); try? await Task.sleep(for: .seconds((Double(value("--gap") ?? "") ?? 0.5) * slow)) }
             case "hover":
                 // Onto an icon, along to the next, and away: what the label leaves behind.
                 let w = island.frames[.apps]!.width

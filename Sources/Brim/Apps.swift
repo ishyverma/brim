@@ -162,6 +162,12 @@ final class AppsView: NSView {
         }
     }
 
+    /// For pictures: the windows of the app at a place, as if the pointer had rested there.
+    func peekDemo(_ n: Int) {
+        guard slots.indices.contains(n), let item = slots[n].item else { return }
+        Task { let peek = Bar.shared.peek, found = await peek.look(1, item.path); peek.show(Array(found.prefix(n % 4 == 0 ? 1 : 2)), over: CGPoint(x: frame.minX + middle(n), y: frame.minY + bar + 10), below: false) }
+    }
+
     // MARK: Clicks, and moving icons about
 
     private struct Held { let key: String, grab: CGPoint; var out = false }
