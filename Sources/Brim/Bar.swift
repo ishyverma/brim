@@ -457,19 +457,21 @@ final class CardView: BodyView {
     private(set) var isUp = false
     /// Hangs from the strip beside the notch, whatever side the bar is on.
     private let hangs: Bool?
+    private let pages = Reel()
 
     init(hangs h: Bool? = nil) {
         let holder = CALayer()
         depths = Depths(in: holder); hangs = h
         super.init()
         clip.layer?.addSublayer(holder)
+        clip.addSubview(pages)
     }
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
     /// Only what is open can be read out. The others wait in here, ready.
     override func accessibilityChildren() -> [Any]? { isUp ? face.map { [$0] } ?? [] : [] }
-    func hit(_ p: CGPoint) -> NSView? { superview.flatMap { s in face?.hitTest(clip.convert(p, from: s)) } }
+    func hit(_ p: CGPoint) -> NSView? { superview.flatMap { s in face?.hitTest(pages.convert(p, from: s)) } }
     func paint() { depths.paint() }
-    func park(_ v: FaceView) { v.show(false); clip.addSubview(v) }
+    func park(_ v: FaceView) { v.show(false); pages.addSubview(v) }
 
     /// `isle` is the island it grows out of, if there is one.
     func show(_ next: FaceView, at f: CGRect, from isle: CGRect?, _ glide: Glide?, quick: Bool) {
