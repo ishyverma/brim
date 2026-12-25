@@ -192,6 +192,7 @@ enum Demo {
                 }
             case "clips": island.toggleClips()
             case "soon": island.announce(.soon("Design review", minutes: 1, join: URL(string: "https://meet.google.com/abc-defg-hij")))
+            case "contest": Contests.shared.demoSoon(); island.remindOfContest()
             case "drop": island.show(.drop)
             case "bar": if let x = value("--pointer").flatMap(Double.init) { Bar.shared.apps.pointer(x) }
             case "welcome": island.show(.welcome)

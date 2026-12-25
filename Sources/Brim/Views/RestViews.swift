@@ -271,11 +271,12 @@ struct NoticeView: View {
         case .output(let name): [name, "Sound"]
         case .finished(let label, let focus): [focus ? "Focus done" : label == Focus.pause ? "Back to it?" : label == "Timer" ? "Time’s up" : "\(label) is ready", focus ? "\(Focus.shared.rounds % 4 == 0 ? 15 : Focus.shared.rest) min off" : ""]
         case .soon(let t, let m, _): [t, "in \(m) min"]
+        case .contest(let c, let m): [c.short, "in \(m) min"]
         case .added(let t), .trouble(let t): [t, ""]
         }
     }
 
-    static func hasButton(_ n: Notice) -> Bool { switch n { case .soon(_, _, _?): true; case .finished(let l, let f): f || l == Focus.pause; default: false } }
+    static func hasButton(_ n: Notice) -> Bool { switch n { case .soon(_, _, _?), .contest: true; case .finished(let l, let f): f || l == Focus.pause; default: false } }
 
     var body: some View {
         let words = Self.text(notice)
@@ -295,6 +296,7 @@ struct NoticeView: View {
         case .output(let n): Pop(symbol: n.localizedCaseInsensitiveContains("airpods") ? "airpods.pro" : n.localizedCaseInsensitiveContains("speaker") ? "hifispeaker.fill" : "headphones", color: theme.accent)
         case .finished(_, let focus): Pop(symbol: focus ? "moon.stars.fill" : "bell.fill", color: theme.accent, repeats: true)
         case .soon: Pop(symbol: "calendar", color: theme.accent)
+        case .contest(let c, _): Pop(symbol: "trophy.fill", color: c.site.color, repeats: true)
         case .added: Pop(symbol: "checkmark.circle.fill", color: theme.accent)
         case .trouble: Pop(symbol: "exclamationmark.circle.fill", color: .orange)
         }
@@ -303,6 +305,7 @@ struct NoticeView: View {
         switch notice {
         case .power(_, let level): Ring(value: Double(level) / 100, color: level <= 10 ? .red : .green).frame(width: 16, height: 16)
         case .soon(_, _, let u?): JoinButton(url: u)
+        case .contest(let c, _): JoinButton(url: c.link, name: "Open", symbol: "arrow.up.right")
         case .finished(let label, let focus) where focus || label == Focus.pause:
             Button { if focus { Focus.shared.takeBreak() } else { Focus.shared.begin() }; Island.shared.show(.rest) } label: {
                 Text(focus ? "Break" : "Start").font(.fig(12)).foregroundStyle(.black.opacity(0.85)).padding(.horizontal, 13).frame(height: 26).background(theme.accent, in: .capsule).fixedSize()
@@ -315,9 +318,10 @@ struct NoticeView: View {
 /// Into the call with one click.
 struct JoinButton: View {
     let url: URL
+    var name = "Join", symbol = "video.fill"
     var body: some View {
         Button { if !Demo.isOn { NSWorkspace.shared.open(url) }; Island.shared.show(.rest) } label: {
-            Label("Join", systemImage: "video.fill").font(.fig(12, .semibold)).foregroundStyle(.black.opacity(0.85)).padding(.horizontal, 11).frame(height: 26).background(Theme.shared.accent, in: .capsule).fixedSize()
+            Label(name, systemImage: symbol).font(.fig(12, .semibold)).foregroundStyle(.black.opacity(0.85)).padding(.horizontal, 11).frame(height: 26).background(Theme.shared.accent, in: .capsule).fixedSize()
         }.buttonStyle(Press())
     }
 }

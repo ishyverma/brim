@@ -1,4 +1,5 @@
 import AppKit
+import BrimCore
 import Observation
 import SwiftUI
 
@@ -90,6 +91,7 @@ enum Notice: Equatable {
     case output(String)
     case finished(label: String, focus: Bool)
     case soon(String, minutes: Int, join: URL? = nil)
+    case contest(Coding.Contest, minutes: Int)
     case added(String), trouble(String)
 }
 
@@ -384,7 +386,7 @@ enum Face: Hashable { case tab(Tab), notice, search, switcher, drop, welcome }
     func announce(_ n: Notice) {
         switch surface { case .rest, .notice: break; default: return }
         show(.notice(n), by: Motion.opening)
-        let stay: Double = switch n { case .finished: 9; case .soon(_, _, let join): join == nil ? 7 : 20; default: 3.2 }
+        let stay: Double = switch n { case .finished: 9; case .soon(_, _, let join): join == nil ? 7 : 20; case .contest: 20; default: 3.2 }
         dismissing = Task {
             try? await Task.sleep(for: .seconds(stay))
             guard !Task.isCancelled, case .notice = surface else { return }
@@ -407,10 +409,22 @@ enum Face: Hashable { case tab(Tab), notice, search, switcher, drop, welcome }
         if Prefs.shared.row.contains(.contests) { Contests.shared.refresh() }
         if Prefs.shared.row.contains(.ai) { AIUsage.shared.refresh() }
         Weather.shared.refresh()
-        guard let e = Agenda.shared.next else { return }
+        if !remindOfEvent() { remindOfContest() }
+    }
+    /// Not while a card is open or another app has the whole screen: nobody would see it. It is still due when that is over.
+    func remindOfContest() {
+        guard Prefs.shared.contestReminders, Prefs.shared.row.contains(.contests), surface == .rest, !Room.shared.isFull,
+              let r = Coding.reminder(Contests.shared.all, now: .now, told: announced) else { return }
+        announced.insert(r.key)
+        announce(.contest(r.contest, minutes: r.minutes))
+    }
+    private func remindOfEvent() -> Bool {
+        guard let e = Agenda.shared.next else { return false }
         let minutes = Int((e.start.timeIntervalSinceNow / 60).rounded(.up))
         for mark in e.join == nil ? [30, 5] : [30, 5, 1] where minutes <= mark && minutes > mark - 2 && announced.insert("\(e.id)-\(mark)").inserted {
             announce(.soon(e.title, minutes: minutes, join: minutes <= 5 ? e.join : nil))
+            return true
         }
+        return false
     }
 }
