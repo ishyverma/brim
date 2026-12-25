@@ -494,7 +494,9 @@ final class CrownView: NSView {
         wasNear = near
         updateThrough()
         let on = isle(at: p)
-        if spot == nil {
+        if lent {
+            // The light stays on the icon while its own window is being opened.
+        } else if spot == nil {
             for i in [left, extras, lights] { i.mark(i === on ? i.cell(at: p) : nil) }
         } else if let on, let n = on.cell(at: p), on.body.insetBy(dx: -4, dy: -6).contains(p) {
             // With one open, the pointer walks along the others, as in any menu bar.
@@ -625,13 +627,14 @@ final class CrownView: NSView {
     }
     /// Many of these icons open something of their own instead of a menu, and that only answers to a real click. The menu
     /// bar is still there, unseen, so the icon gets one where it really is, and the pointer is back before it is missed.
-    private func tap(_ r: MenuRef) {
-        guard !Demo.isOn else { return }
+    private func tap(_ r: MenuRef, _ cell: Int?) {
+        guard !Demo.isOn, !lent else { return }
         Task {
             let there = await Menus.place(r)
             guard let there, let window, there.midY < strip + 4, there.minX > 0, there.maxX <= size.width, there.midX < clear.left || there.midX > clear.right else { return Menus.shared.press(r) }
             let c = CGPoint(x: there.midX, y: there.midY), flat = NSPoint(x: c.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - c.y)
             lent = true; window.ignoresMouseEvents = true
+            extras.mark(cell, strong: true)
             WindowServer.hintMenuBar()
             // Never a click into the blue: only once the menu bar is what lies under that point.
             var ready = false
@@ -645,6 +648,8 @@ final class CrownView: NSView {
             } else { Menus.shared.press(r) }
             Crown.shared.check()
             lent = false; updateThrough()
+            // The pointer has been away and back without anyone hearing of it, so the light is put right by hand.
+            wasNear = true; moved(.mouseMoved)
         }
     }
     private static func isMenuBar(at p: NSPoint) -> Bool {
@@ -653,6 +658,7 @@ final class CrownView: NSView {
         return (Int(CGWindowLevelForKey(.mainMenuWindow))...Int(CGWindowLevelForKey(.statusWindow))).contains(l)
     }
     private var lent = false
+    var isLent: Bool { lent }
 
     override func rightMouseDown(with e: NSEvent) {
         let p = convert(e.locationInWindow, from: nil)
