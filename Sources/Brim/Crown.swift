@@ -171,8 +171,13 @@ final class StripIsle: BodyView {
                 if glide != nil { l.fade(from: 0, over: 0.14) }
             } else if let glide { glide.add("position.x", from: old.x - l.position.x, to: l) }
         }
+        // The light belongs to a sign, not to a number: signs come and go in front of it.
+        let under = lit.flatMap { cells.indices.contains($0) ? cells[$0].key : nil }
         if new != cells || places != now { cells = new; places = now; speak() }
-        if let n = lit, n >= new.count { mark(nil) } else if let n = lit { lit = nil; mark(n, strong: strong) }
+        if lit != nil {
+            let n = new.firstIndex { $0.key == under }
+            if n == nil { mark(nil) } else { lit = nil; mark(n, strong: strong) }
+        }
     }
 
     func cell(at p: CGPoint) -> Int? { places.firstIndex { p.x >= $0.minX && p.x < $0.maxX } ?? (places.isEmpty ? nil : p.x < body.midX ? 0 : places.count - 1) }
