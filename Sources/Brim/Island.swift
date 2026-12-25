@@ -197,7 +197,13 @@ enum Face: Hashable { case tab(Tab), notice, search, switcher, drop, welcome }
             let s = min(scrollRoom + 40, max(-40, scroll ?? min(scrollRoom, max(0, Self.gap - x))))
             scroll = s
             x = Self.gap - s
-        } else { scroll = nil; x = max(Self.gap, min(x, canvas.width - Self.gap - long)) }
+        } else {
+            // The Dock is behind the apps, so that is where they have to be: as near to the middle as hides all of it.
+            if let d = Lining.shared.span, let i = row.firstIndex(of: .apps), widths[i] >= d.upperBound - d.lowerBound + 2 * Lining.ends {
+                let a = x + widths[..<i].reduce(0) { $0 + $1 + Self.gap }, b = a + widths[i]
+                x += max(0, d.upperBound + Lining.ends - b) + min(0, d.lowerBound - Lining.ends - a)
+            }
+            scroll = nil; x = max(Self.gap, min(x, canvas.width - Self.gap - long)) }
         homes = [:]
         for (w, width) in zip(row, widths) { homes[w] = rect(w, x, width); x += width + Self.gap }
         frames = homes
