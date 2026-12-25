@@ -424,18 +424,34 @@ final class CrownView: NSView {
             let v = face(t), z = t.size, h = min(z.height, size.height - strip - 20)
             let f = CGRect(x: min(max(place.midX - z.width / 2, 8), size.width - 8 - z.width).rounded(), y: line - Island.gap - h, width: z.width, height: h)
             CATransaction.begin(); CATransaction.setDisableActions(true)
-            card.show(v, at: f, from: nil, Motion.opening, quick: false)
+            card.show(v, at: f, from: nil, way: card.isUp ? (place.midX - openAt).sign(of: 1) : 0, card.isUp ? Motion.turning : Motion.opening, quick: false)
+            openAt = place.midX
             CATransaction.commit()
             Island.prepare(t)
         }
         updateThrough()
     }
 
+    /// Where the word or sign is that was opened last. The next one is to the left or the right of it.
+    private var openAt: CGFloat = 0
+
+    /// Shown at once from memory, and put right a moment later if something has changed.
+    private func hang(_ known: [MenuEntry]?, under p: CGRect, moved: Bool, _ load: @escaping () async -> [MenuEntry]) {
+        let s = spot
+        if let known { showMenu(known, under: p, moved: moved) }
+        Task {
+            let fresh = await load()
+            guard spot == s else { return }
+            if menus[0].isUp, menus[0].owner == s { menus[0].renew(fresh) } else { showMenu(fresh, under: p, moved: moved) }
+        }
+    }
+
     private func showMenu(_ list: [MenuEntry], under p: CGRect, moved: Bool) {
         guard !list.isEmpty else { return closeMenus() }
         closeMenus(from: 1)
-        if case .menu(let n) = spot { menus[0].owner = n } else { menus[0].owner = nil }
-        menus[0].show(list, corner: CGPoint(x: max(8, p.minX - 4), y: line - Island.gap), in: size, quick: moved)
+        menus[0].owner = spot
+        menus[0].show(list, corner: CGPoint(x: max(8, p.minX - 4), y: line - Island.gap), in: size, way: menus[0].isUp ? (p.midX - openAt).sign(of: 1) : 0, quick: moved)
+        openAt = p.midX
         updateThrough()
     }
     private func closeCard() { if card.isUp { CATransaction.begin(); CATransaction.setDisableActions(true); card.hide(into: nil, Motion.closing); CATransaction.commit() }; if panel?.isKeyWindow == true { panel?.makeFirstResponder(nil); Panel.shared.giveBack() } }
