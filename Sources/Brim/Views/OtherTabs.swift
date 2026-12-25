@@ -105,7 +105,7 @@ struct DropView: View {
 // MARK: Controls
 
 struct ControlsView: View {
-    let system = System.shared, theme = Theme.shared
+    let system = System.shared, theme = Theme.shared, wifi = WiFi.shared, devices = Devices.shared
     var body: some View {
         VStack(spacing: 10) {
             HStack {
@@ -116,9 +116,13 @@ struct ControlsView: View {
             }
             .padding(.leading, 4).frame(height: 30)
             HStack(spacing: 10) {
-                tile("Wi-Fi", "wifi", on: system.wifi, system.toggleWiFi)
+                link(.wifi, "Wi-Fi", wifi.isOn ? wifi.name ?? (wifi.bars > 0 ? "Connected" : "Not connected") : "Off", wifi.isOn ? "wifi" : "wifi.slash", on: wifi.isOn, wifi.toggle)
+                link(.bluetooth, "Bluetooth", !devices.isOn ? "Off" : devices.here.first?.name ?? "On", devices.here.first?.symbol ?? "headphones", on: devices.isOn, devices.togglePower)
+            }
+            HStack(spacing: 10) {
                 tile("Dark", "circle.lefthalf.filled", on: system.dark, system.toggleDark)
                 tile("Awake", "cup.and.saucer.fill", on: system.awake, system.toggleAwake)
+                tile("Sound", "airplay.audio") { Island.shared.open(.sound) }
             }
             FatSlider(symbol: system.muted || system.volume == 0 ? "speaker.slash.fill" : system.volume < 0.5 ? "speaker.wave.1.fill" : "speaker.wave.3.fill", label: "Volume",
                       value: system.muted ? 0 : Double(system.volume), color: theme.accent, change: { system.setVolume(Float($0)) }, tapIcon: system.toggleMute).frame(height: 46)
@@ -129,20 +133,37 @@ struct ControlsView: View {
                 tile("Display off", "moon.zzz.fill", system.sleepDisplay)
                 tile("Lock", "lock.fill", system.lock)
             }
-            HStack(spacing: 6) {
+            Button { Island.shared.open(.battery) } label: { HStack(spacing: 6) {
                 Image(systemName: system.charging ? "bolt.fill" : "battery.75percent").foregroundStyle(theme.accent)
                 Text(system.battery.map { "\($0)%" } ?? "On mains power")
                 Text(power).foregroundStyle(.white.opacity(0.5))
                 Spacer()
                 Text(system.output).foregroundStyle(.white.opacity(0.5)).lineLimit(1)
             }
-            .font(.fig(12.5, .medium)).padding(.horizontal, 6).frame(height: 18)
+            .font(.fig(12.5, .medium)).padding(.horizontal, 6).frame(height: 26) }.buttonStyle(Lit(radius: 9))
         }
         .padding(18)
     }
     private var power: String {
         guard let m = system.minutesLeft else { return system.charging ? "Plugged in" : "" }
         return "\(m / 60)h \(m % 60)m " + (system.charging ? "to full" : "left")
+    }
+    /// The sign switches it; the rest of it opens what is behind.
+    private func link(_ t: Tab, _ name: String, _ detail: String, _ symbol: String, on: Bool, _ toggle: @escaping () -> Void) -> some View {
+        Button { Island.shared.open(t) } label: {
+            HStack(spacing: 10) {
+                Color.clear.frame(width: 34, height: 34)
+                VStack(alignment: .leading, spacing: 1) { Text(name).font(.fig(13)); Text(detail).font(.fig(11.5, .medium)).foregroundStyle(.white.opacity(0.5)).contentTransition(.opacity) }.lineLimit(1)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.system(size: 9.5, weight: .bold)).foregroundStyle(.white.opacity(0.3))
+            }
+            .padding(.leading, 11).padding(.trailing, 12).frame(maxWidth: .infinity).frame(height: 58)
+        }
+        .buttonStyle(Lit(radius: 16, base: 0.08))
+        .overlay(alignment: .leading) {
+            Button(action: toggle) { Image(systemName: symbol).contentTransition(.symbolEffect(.replace)).font(.system(size: 14.5, weight: .semibold)).foregroundStyle(on ? .black.opacity(0.8) : .white.opacity(0.85)).frame(width: 34, height: 34).background(on ? AnyShapeStyle(theme.accent) : AnyShapeStyle(.white.opacity(0.12)), in: .circle) }
+                .buttonStyle(Press(scale: 0.88)).padding(.leading, 11).accessibilityLabel("\(name) \(on ? "off" : "on")")
+        }
     }
     private func tile(_ name: String, _ symbol: String, on: Bool = false, _ run: @escaping () -> Void) -> some View {
         Button { withAnimation(Motion.settle) { run() } } label: {
@@ -249,11 +270,13 @@ struct SettingsView: View {
                     }
                     section("The bar") {
                         rows {
+                            row("Colour") { Pick(all: Look.allCases, value: $prefs.look, name: \.name) }
                             row("Size") { Pick(all: Prefs.Size.allCases, value: $prefs.size, name: \.name) }
                             row("Place") { Pick(all: [Side.bottom, .top], value: Binding(get: { prefs.atTop ? .top : .bottom }, set: { prefs.atTop = $0 == .top; Panel.shared.place() }), name: \.name) }
                             row("Icons grow under the pointer") { Toggle("", isOn: $prefs.magnifies) }
                             row("Unread counts on apps") { Toggle("", isOn: $prefs.badges) }
                             row("Put the Dock away", "It comes back when you quit Brim") { Toggle("", isOn: $prefs.replacesDock) }.onChange(of: prefs.replacesDock) { Panel.shared.applyDock() }
+                            row("Take the menu bar’s place", switcher.canReach ? "Menus and status beside the notch" : "Needs Accessibility, to read apps’ menus") { if switcher.canReach { Toggle("", isOn: $prefs.replacesMenuBar) } else { allow(false, switcher.askToReach) } }
                             row("Open at login") { Toggle("", isOn: $login) }
                                 .onChange(of: login) { _, on in
                                     do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch { login = SMAppService.mainApp.status == .enabled }
@@ -262,7 +285,7 @@ struct SettingsView: View {
                     }
                     section("Windows") {
                         rows {
-                            row("Windows make room for the bar", switcher.canReach ? "And ⌥Tab reaches every window" : "Needs Accessibility. Until then the bar slides away") { allow(switcher.canReach, switcher.askToReach) }
+                            row("Reach every window", switcher.canReach ? "⌥Tab brings any of them forward" : "Needs Accessibility, for ⌥Tab") { allow(switcher.canReach, switcher.askToReach) }
                             row("Pictures of windows", switcher.canSee ? "Rest on a running app to see them" : "Needs Screen Recording") { allow(switcher.canSee, switcher.askToSee) }
                         }
                     }
@@ -270,6 +293,7 @@ struct SettingsView: View {
                         rows {
                             row("Search", prefs.searchKey.takenByMac ? "macOS is using this one. Free it in Keyboard settings." : nil) { Cycle(value: $prefs.searchKey, all: HotKey.Choice.allCases, name: \.label) }.onChange(of: prefs.searchKey) { HotKey.setSearch() }
                             row("Switch windows") { Key("⌥Tab") }
+                            row("Open the menus", "Arrows to walk, Return to choose") { Key("⌃⌥M") }
                             row("Move windows", Arrange.rival.map { "⌃⌥ and arrows. \($0) uses these too" } ?? "⌃⌥ and arrows, Return to fill, C to centre") { Toggle("", isOn: $prefs.windowKeys) }
                             row("Remember what I copy", "⌃⌥V shows it. Memory only, no passwords") { Toggle("", isOn: $prefs.clips) }
                             row("Walk along the apps", "Arrows to move, Return to open, or type a letter") { Key("⌃⌥B") }

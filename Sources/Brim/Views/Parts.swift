@@ -1,7 +1,10 @@
 import SwiftUI
 
 private struct LiveKey: EnvironmentKey { static let defaultValue = true }
+private struct StripKey: EnvironmentKey { static let defaultValue = false }
 extension EnvironmentValues {
+    /// True in a card that hangs from the strip beside the notch.
+    var onStrip: Bool { get { self[StripKey.self] } set { self[StripKey.self] = newValue } }
     /// False inside a surface that is built but not showing. Clocks and rain wait for it.
     var live: Bool { get { self[LiveKey.self] } set { self[LiveKey.self] = newValue } }
 }

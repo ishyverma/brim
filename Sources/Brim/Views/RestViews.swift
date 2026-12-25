@@ -38,6 +38,10 @@ struct RestView: View {
             case .network: NetworkRest()
             case .world: WorldRest()
             case .next: NextRest()
+            case .music: MusicRest()
+            case .focus: FocusRest()
+            case .notes: NotesRest()
+            case .devices: DevicesRest()
             case .apps: EmptyView()
             }
         }
@@ -187,8 +191,10 @@ private struct StatusRest: View {
                     Text("\(r.temperature)°").fixedSize()
                 }
             }
-            Image(systemName: system.wifi ? "wifi" : "wifi.slash").font(.system(size: 12.5, weight: .semibold)).opacity(system.wifi ? 1 : 0.5)
-            if let b = system.battery {
+            // The strip beside the notch shows these two, and once is enough.
+            if !Crown.shared.isOn { Image(systemName: WiFi.shared.isOn ? "wifi" : "wifi.slash", variableValue: Double(max(1, WiFi.shared.bars)) / 3).font(.system(size: 12.5, weight: .semibold)).opacity(WiFi.shared.isOn ? 1 : 0.5) }
+            else { Image(systemName: "slider.horizontal.3").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(.white.opacity(0.75)) }
+            if !Crown.shared.isOn, let b = system.battery {
                 HStack(spacing: 5) {
                     Text("\(b)").fixedSize()
                     BatteryShape(level: Double(b) / 100, charging: system.charging)
@@ -261,13 +267,13 @@ struct NoticeView: View {
         switch n {
         case .power(let charging, let level): [charging ? "Charging" : level <= 10 ? "Battery low" : "On battery", "\(level)%"]
         case .output(let name): [name, "Sound"]
-        case .finished(let label, let focus): [focus ? "Focus done" : label == "Timer" ? "Time’s up" : "\(label) is ready", focus ? "Take a break" : ""]
+        case .finished(let label, let focus): [focus ? "Focus done" : label == Focus.pause ? "Back to it?" : label == "Timer" ? "Time’s up" : "\(label) is ready", focus ? "\(Focus.shared.rounds % 4 == 0 ? 15 : Focus.shared.rest) min off" : ""]
         case .soon(let t, let m, _): [t, "in \(m) min"]
         case .added(let t), .trouble(let t): [t, ""]
         }
     }
 
-    static func hasButton(_ n: Notice) -> Bool { if case .soon(_, _, _?) = n { true } else { false } }
+    static func hasButton(_ n: Notice) -> Bool { switch n { case .soon(_, _, _?): true; case .finished(let l, let f): f || l == Focus.pause; default: false } }
 
     var body: some View {
         let words = Self.text(notice)
@@ -295,6 +301,10 @@ struct NoticeView: View {
         switch notice {
         case .power(_, let level): Ring(value: Double(level) / 100, color: level <= 10 ? .red : .green).frame(width: 16, height: 16)
         case .soon(_, _, let u?): JoinButton(url: u)
+        case .finished(let label, let focus) where focus || label == Focus.pause:
+            Button { if focus { Focus.shared.takeBreak() } else { Focus.shared.begin() }; Island.shared.show(.rest) } label: {
+                Text(focus ? "Break" : "Start").font(.fig(12)).foregroundStyle(.black.opacity(0.85)).padding(.horizontal, 13).frame(height: 26).background(theme.accent, in: .capsule).fixedSize()
+            }.buttonStyle(Press())
         default: EmptyView()
         }
     }

@@ -132,7 +132,7 @@ struct Result: Identifiable {
         results = done ? [] : (0..<8).map { Result(id: "warm\($0)", title: "Terminal", subtitle: "Application", icon: .symbol("globe", .white)) {} }
     }
 
-    func reset(_ m: Mode = .all) { SearchView.Hovering.last = NSEvent.mouseLocation; mode = m; query = ""; selected = 0; update(); if m == .all { Task { await loadApps() } } }
+    func reset(_ m: Mode = .all) { SearchView.Hovering.last = NSEvent.mouseLocation; mode = m; query = ""; selected = 0; update(); if m == .all { Task { await loadApps() }; if Crown.shared.isOn { Menus.shared.readAhead() } } }
 
     // MARK: Searching
 
@@ -149,6 +149,12 @@ struct Result: Identifiable {
             var found = apps.compactMap { a in Matcher.score(a.name, query: q).map { app(a, $0 + 260 + habits.bonus(a.id, key)) } }
             found += Self.places.compactMap { p in Matcher.score(p.title, query: q).map { var p = p; p.score = $0 + 60 + habits.bonus(p.id, key); return p } }
             if text.count >= 2 {
+                // What the app in front can do, from its own menus.
+                found += Menus.shared.commands.compactMap { c in
+                    Matcher.score(c.entry.title, query: q).map { n in
+                        Result(id: "menu:\(c.menu)/\(c.entry.title)", title: c.entry.title.trimmingCharacters(in: ["…"]), subtitle: "\(Menus.shared.name), \(c.menu)" + (c.entry.keys.isEmpty ? "" : "  \(c.entry.keys)"), icon: .symbol("filemenu.and.selection", .white.opacity(0.8)), hint: "Do it", score: n + 30, isPassing: true) { Menus.shared.press(c.entry.ref) }
+                    }
+                }
                 found += index.search(text, limit: 8).map { h in
                     Result(id: "file:" + h.path, title: h.name, subtitle: Self.short(h.path), icon: .file(h.path), score: h.score + habits.bonus("file:" + h.path, key), path: h.path) {
                         NSWorkspace.shared.open(URL(fileURLWithPath: h.path))

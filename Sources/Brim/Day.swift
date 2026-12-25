@@ -133,7 +133,7 @@ struct Todo: Codable, Identifiable, Equatable {
         withAnimation(Motion.settle) { run = r }
         wait()
     }
-    func stop() { task?.cancel(); withAnimation(Motion.settle) { run = nil } }
+    func stop() { task?.cancel(); if let run { Focus.shared.count(run, left: left()) }; withAnimation(Motion.settle) { run = nil } }
 
     private func wait() {
         task?.cancel()
@@ -145,6 +145,7 @@ struct Todo: Codable, Identifiable, Equatable {
             let today = Calendar.current.startOfDay(for: .now)
             if today != day { day = today; sessionsToday = 0 }
             if r.isFocus { sessionsToday += 1 }
+            Focus.shared.count(r, left: 0)
             withAnimation(Motion.settle) { run = nil }
             NSSound(named: "Glass")?.play()
             onEnd?(r)

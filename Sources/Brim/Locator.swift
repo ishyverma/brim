@@ -16,6 +16,13 @@ import Observation
         manager.requestWhenInUseAuthorization()
         manager.requestLocation()
     }
+    /// Only the permission, for the names of Wi-Fi networks.
+    func askForNames() {
+        if [.denied, .restricted].contains(manager.authorizationStatus) { return System.openSettings("com.apple.preference.security?Privacy_LocationServices") }
+        manager.delegate = self
+        manager.requestWhenInUseAuthorization()
+    }
+    nonisolated func locationManagerDidChangeAuthorization(_: CLLocationManager) { Task { @MainActor in WiFi.shared.read(); try? await Task.sleep(for: .milliseconds(300)); WiFi.shared.scan(force: true) } }
     nonisolated func locationManager(_: CLLocationManager, didUpdateLocations l: [CLLocation]) {
         guard let here = l.last else { return }
         Task { @MainActor in

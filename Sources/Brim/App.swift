@@ -18,7 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_: Notification) {
         // Two bars would sit on top of each other.
         if !Demo.isOn, let id = Bundle.main.bundleIdentifier,
-           NSRunningApplication.runningApplications(withBundleIdentifier: id).contains(where: { $0 != .current }) { return NSApp.terminate(nil) }
+           NSRunningApplication.runningApplications(withBundleIdentifier: id).contains(where: { $0 != .current }) { isSpare = true; return NSApp.terminate(nil) }
 
         Theme.shared.start()
         AppBar.shared.start()
@@ -38,6 +38,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         MenuBarItem.shared.show()
         if Prefs.shared.replacesDock { Panel.shared.applyDock() } else { SystemDock.restore() }
         Room.shared.start()
+        Crown.shared.start()
+        Music.shared.start()
         GitHub.shared.refresh()
         AIUsage.shared.refresh()
         ScreenTime.shared.start()
@@ -47,7 +49,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    func applicationWillTerminate(_: Notification) { if !Demo.isOn { ScreenTime.shared.save(); SystemDock.restore() } }
+    /// A second copy, on its way out. What the first has done with the Dock is not its to undo.
+    private var isSpare = false
+    func applicationWillTerminate(_: Notification) { if !Demo.isOn, !isSpare { Notes.shared.save(); ScreenTime.shared.save(); SystemDock.restore() } }
 
     /// Opening Brim again, from Finder or search, brings up its settings.
     func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows _: Bool) -> Bool {
@@ -74,18 +78,23 @@ enum Demo {
     private static func check() async {
         setvbuf(stdout, nil, _IOLBF, 0)
         let island = Island.shared, search = Search.shared
-        Switcher.shared.demo()
+        Switcher.shared.demo(); Crown.shared.demo()
+        let strip = Crown.shared.view
         let words = ["term", "18% of 240", "Gym Fri 7am", "zzzzqqq", "a", "timer 10 min", ""]
         var wrong = 0, trail: [String] = []
-        let runs = 60
+        let runs = value("--runs").flatMap(Int.init) ?? 60
         for run in 1...runs {
             trail = []
             for _ in 0..<Int.random(in: 1...4) {
-                switch Int.random(in: 0..<11) {
+                switch Int.random(in: 0..<16) {
                 case 0, 1: trail.append("search"); if island.surface != .search { island.toggleSearch() }; search.query = words.randomElement()!
                 case 2, 3: let t = Tab.allCases.randomElement()!; trail.append(t.rawValue); island.open(t)
                 case 4: trail.append("switcher"); Switcher.shared.demo(); if Bool.random() { Switcher.shared.demoType(["m", "pa", "zzz", ""].randomElement()!) }; Switcher.shared.move(1)
                 case 10: trail.append("clips"); island.toggleClips()
+                case 11, 12: let n = Int.random(in: 0..<8); trail.append("menu \(n)"); strip.open(.menu(n))
+                case 13: let k = [Crown.Key.down, .right, .left, .up, .down, .away].randomElement()!; trail.append("key \(k)"); strip.key(k)
+                case 14: let t = [Tab.wifi, .bluetooth, .sound, .battery, .today].randomElement()!; trail.append("strip " + t.rawValue); strip.open(.tab(t))
+                case 15: trail.append("strip closes"); strip.close(); if Bool.random() { Prefs.shared.showsExtras.toggle() }
                 case 5: trail.append("drop"); island.show(.drop)
                 case 8: trail.append("hover"); island.show(.rest); Bar.shared.apps.pointer(.random(in: 20...300)); try? await Task.sleep(for: .milliseconds(Int.random(in: 10...300))); Bar.shared.apps.pointer(nil)
                 case 6: trail.append("notice"); island.show(.rest); island.announce(.added("Copied 43.2"))
@@ -95,7 +104,7 @@ enum Demo {
                 if Bool.random() { try? await Task.sleep(for: .milliseconds(Int.random(in: 5...120))) }
             }
             try? await Task.sleep(for: .milliseconds(900))
-            let off = Bar.shared.mistakes()
+            let off = Bar.shared.mistakes() + strip.mistakes()
             if !off.isEmpty { wrong += 1; print("run \(run) \(trail.joined(separator: " > ")):", off.joined(separator: "; ")) }
         }
         print("\(runs - wrong) of \(runs) settled right")
@@ -153,6 +162,7 @@ enum Demo {
     static func run() {
         Weather.shared.demo(); Agenda.shared.demo(); Todos.shared.demo(); Shelf.shared.demo()
         AIUsage.shared.demo(); ScreenTime.shared.demo(); Ports.shared.demo(); Swatches.shared.demo(); Clips.shared.demo()
+        WiFi.shared.demo(); Devices.shared.demo(); Outputs.shared.demo(); Music.shared.demo(); Notes.shared.demo(); Focus.shared.demo()
         if !arguments.contains("--no-github") { GitHub.shared.demo() }
         let island = Island.shared
         if arguments.contains("--timer") || surface == "timer" { Countdown.shared.start(seconds: 754, label: "Tea") }
@@ -181,6 +191,79 @@ enum Demo {
             case "bar": if let x = value("--pointer").flatMap(Double.init) { Bar.shared.apps.pointer(x) }
             case "welcome": island.show(.welcome)
             case "power": island.announce(.power(charging: true, level: 66))
+            case "strip":
+                Crown.shared.demo(real: arguments.contains("--real"))
+                try? await Task.sleep(for: .seconds(0.6))
+                if let n = value("--menu").flatMap(Int.init) { Crown.shared.view.show(menu: n, row: value("--row-at").flatMap(Int.init)) }
+                if let t = value("--tab").flatMap(Tab.init) { Crown.shared.open(t) }
+            case "push":
+                // Presses things on the Brim that is running, by the names VoiceOver has for them, one after another.
+                guard let live = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "").first(where: { $0 != .current }) else { return NSApp.terminate(nil) }
+                func find(_ e: AXUIElement, _ name: String, _ depth: Int = 0) -> AXUIElement? {
+                    var v: CFTypeRef?
+                    for k in [kAXDescriptionAttribute, kAXTitleAttribute] { if AXUIElementCopyAttributeValue(e, k as CFString, &v) == .success, v as? String == name { return e } }
+                    guard depth < 9, AXUIElementCopyAttributeValue(e, kAXChildrenAttribute as CFString, &v) == .success else { return nil }
+                    for c in v as? [AXUIElement] ?? [] { if let f = find(c, name, depth + 1) { return f } }
+                    return nil
+                }
+                let app = AXUIElementCreateApplication(live.processIdentifier)
+                if arguments.contains("--tree") {
+                    func walk(_ e: AXUIElement, _ d: Int) {
+                        func text(_ k: String) -> String { var v: CFTypeRef?; return AXUIElementCopyAttributeValue(e, k as CFString, &v) == .success ? (v as? String ?? "") : "" }
+                        print(String(repeating: "  ", count: d) + text(kAXRoleAttribute), text(kAXDescriptionAttribute), text(kAXTitleAttribute))
+                        var v: CFTypeRef?
+                        if d < 5, AXUIElementCopyAttributeValue(e, kAXChildrenAttribute as CFString, &v) == .success { for c in (v as? [AXUIElement] ?? []).prefix(26) { walk(c, d + 1) } }
+                    }
+                    walk(app, 0); fflush(stdout)
+                }
+                for name in (value("--names") ?? "").split(separator: ",").map(String.init) {
+                    if let e = find(app, name) { print(name, "pressed", AXUIElementPerformAction(e, kAXPressAction as CFString).rawValue) } else { print(name, "not found") }
+                    fflush(stdout); try? await Task.sleep(for: .seconds(Double(value("--gap") ?? "") ?? 1.6))
+                }
+                NSApp.terminate(nil)
+            case "press":
+                // What an icon in the menu bar answers when it is pressed: windows that appear, and what the press returned.
+                for a in NSWorkspace.shared.runningApplications where a.localizedName?.localizedCaseInsensitiveContains(value("--app") ?? "?") == true {
+                    for r in MenuReader.extras(a.processIdentifier) {
+                        guard let e = r.element else { continue }
+                        var names: CFArray?, v: CFTypeRef?, at = CGPoint.zero, size = CGSize.zero
+                        AXUIElementCopyActionNames(e, &names)
+                        if AXUIElementCopyAttributeValue(e, kAXPositionAttribute as CFString, &v) == .success { AXValueGetValue(v as! AXValue, .cgPoint, &at) }
+                        if AXUIElementCopyAttributeValue(e, kAXSizeAttribute as CFString, &v) == .success { AXValueGetValue(v as! AXValue, .cgSize, &size) }
+                        func windows() -> [String] { (CGWindowListCopyWindowInfo([.optionOnScreenOnly], 0) as? [[String: Any]] ?? []).filter { $0["kCGWindowOwnerPID"] as? pid_t == a.processIdentifier }.map { "L\($0["kCGWindowLayer"]!) \(($0["kCGWindowBounds"] as! [String: Any]).values.map { "\($0)" }.joined(separator: ","))" } }
+                        print(a.localizedName ?? "", a.processIdentifier, "actions", names as? [String] ?? [], "at", at, size, "windows before", windows())
+                        if !arguments.contains("--look") { print("press", AXUIElementPerformAction(e, kAXPressAction as CFString).rawValue) }
+                        try? await Task.sleep(for: .seconds(1)); print("after", windows())
+                    }
+                }
+                fflush(stdout); NSApp.terminate(nil)
+            case "speed":
+                // From the click to the first frame being ready, for every menu, twice.
+                Crown.shared.demo(); try? await Task.sleep(for: .seconds(1.5))
+                let v = Crown.shared.view
+                @MainActor func time(_ name: String, _ work: @MainActor () -> Void) {
+                    let t = ContinuousClock.now; work(); Crown.shared.panel.contentView?.layoutSubtreeIfNeeded(); CATransaction.flush()
+                    let d = t.duration(to: .now); print(name, String(format: "%.2f ms", Double(d.components.attoseconds) / 1e15))
+                }
+                for _ in 0..<2 {
+                    for n in 0..<8 { time("menu \(n)") { v.open(.menu(n)) }; try? await Task.sleep(for: .milliseconds(220)) }
+                    for t in [Tab.wifi, .bluetooth, .sound, .battery] { time(t.rawValue) { v.open(.tab(t)) }; try? await Task.sleep(for: .milliseconds(450)) }
+                    time("close") { v.close() }; try? await Task.sleep(for: .milliseconds(400))
+                }
+                fflush(stdout); NSApp.terminate(nil)
+            case "menus":
+                // What Brim can read of the app in front, and how fast.
+                print("accessibility", AXIsProcessTrusted())
+                if !AXIsProcessTrusted() { AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary) }
+                for a in NSWorkspace.shared.runningApplications where a.activationPolicy == .regular {
+                    var t = ContinuousClock.now
+                    let titles = MenuReader.titles(a.processIdentifier); let first = t.duration(to: .now); t = .now
+                    let all = titles.dropFirst().map { MenuReader.entries($0.ref).count }
+                    print(titles.count, "menus in", first, "|", all, "lines in", t.duration(to: .now))
+                }
+                for a in NSWorkspace.shared.runningApplications where a.activationPolicy != .prohibited { let n = MenuReader.extras(a.processIdentifier).count; if n > 0 { print("icons", a.bundleIdentifier ?? "?", n); if arguments.contains("--explain") { MenuReader.explain(a.processIdentifier, extras: true) } } }
+                if arguments.contains("--explain"), let f = NSWorkspace.shared.frontmostApplication { MenuReader.explain(f.processIdentifier, extras: false) }
+                fflush(stdout); NSApp.terminate(nil)
             case "allowed": print("accessibility", AXIsProcessTrusted(), "screen recording", CGPreflightScreenCaptureAccess()); fflush(stdout); NSApp.terminate(nil)
             case "usage":
                 // The real figures, to compare with what the tools say themselves.

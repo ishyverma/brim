@@ -40,7 +40,6 @@ final class AppsView: NSView {
         let old = frame.origin
         let r = CGRect(x: f.minX, y: f.minY - (top ? Self.headroom : 0), width: f.width, height: f.height + Self.headroom)
         if frame != r { frame = r }
-        tip?.home = f
         fill()
         return old == .zero ? .zero : CGPoint(x: old.x - r.minX, y: old.y - r.minY)
     }
@@ -437,14 +436,14 @@ final class IconView: NSView {
     }
 }
 
-/// The name over an icon. It rises out of the bar like a drop, and follows the pointer along.
+/// The name over an icon. It comes up out of the bar once, and then follows the pointer along.
 final class TipView: NSView {
-    private let text = NSTextField(labelWithString: ""), blob: CALayer
-    private var up = false, below = false, going: Task<Void, Never>?
-    init(body: CALayer) {
-        blob = body
+    private let text = NSTextField(labelWithString: "")
+    private var up = false, below = false
+    init() {
         super.init(frame: .zero)
         wantsLayer = true
+        layer?.cornerCurve = .continuous; layer?.cornerRadius = 15
         text.font = .fig(13); text.textColor = .white; text.alignment = .center
         addSubview(text)
         alphaValue = 0
@@ -452,21 +451,11 @@ final class TipView: NSView {
     }
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
     override func hitTest(_: NSPoint) -> NSView? { nil }
-
-    /// The apps' island, which the label comes out of and goes back into.
-    var home = CGRect.zero
-    /// Well inside the island, whatever its height: from here nothing of the drop shows.
-    private var inside: CGRect {
-        let h = min(18, home.height - 14), w = min(frame.width * 0.5, 44)
-        return CGRect(x: min(max(blobX - w / 2, home.minX + 12), home.maxX - 12 - w), y: home.midY - h / 2, width: w, height: h)
-    }
-    private var blobX: CGFloat { frame.midX }
+    func paint() { layer?.backgroundColor = NSColor(Theme.shared.body).cgColor; layer?.borderWidth = 0.5; layer?.borderColor = CGColor(gray: 1, alpha: 0.13) }
 
     func show(_ s: String, at p: CGPoint, below b: Bool) {
-        going?.cancel(); going = nil
         CATransaction.begin(); CATransaction.setDisableActions(true)
         below = b
-        let old = frame.width
         if text.stringValue != s || frame.isEmpty {
             text.stringValue = s
             let w = min(320, text.intrinsicContentSize.width.rounded(.up)) + 28, h = text.intrinsicContentSize.height
@@ -474,46 +463,25 @@ final class TipView: NSView {
             text.frame = CGRect(x: 0, y: (30 - h) / 2, width: w, height: h)
         }
         place(p)
-        if up {
-            blob.bounds.size = frame.size; blob.position = frame.origin
-            Motion.making.add("bounds.size.width", from: old - frame.width, to: blob); Motion.making.add("position.x", from: (frame.width - old) / 2, to: blob)
-        } else {
+        if !up {
             up = true
-            let a = Float(alphaValue), rise = Glide(response: 0.3, damping: 0.74)
+            let a = Float(alphaValue)
             alphaValue = 1
-            layer?.fade(from: a, over: 0.16)
-            rise.add("position.y", from: b ? 26 : -26, to: layer)
-            if blob.isHidden { blob.removeAllAnimations(); drop(inside, nil); blob.isHidden = false }
-            drop(frame, rise)
+            layer?.fade(from: a, over: 0.12)
+            Glide(response: 0.24, damping: 0.86).add("position.y", from: b ? 8 : -8, to: layer)
         }
         CATransaction.commit()
     }
     /// Follows its icon. Once it is on its way back it follows nothing.
-    func move(to p: CGPoint) {
-        guard up else { return }
-        place(p)
-        blob.position = frame.origin
-    }
+    func move(to p: CGPoint) { if up { place(p) } }
     private func place(_ p: CGPoint) { setFrameOrigin(CGPoint(x: (p.x - frame.width / 2).rounded(), y: below ? p.y - frame.height : p.y)) }
-    private func drop(_ r: CGRect, _ glide: Glide?) {
-        let was = CGRect(origin: blob.position, size: blob.bounds.size), radius = blob.cornerRadius
-        blob.position = r.origin; blob.bounds = CGRect(origin: .zero, size: r.size); blob.cornerRadius = r.height / 2
-        guard let glide else { return }
-        glide.add("position.x", from: was.minX - r.minX, to: blob); glide.add("position.y", from: was.minY - r.minY, to: blob)
-        glide.add("bounds.size.width", from: was.width - r.width, to: blob); glide.add("bounds.size.height", from: was.height - r.height, to: blob)
-        glide.add("cornerRadius", from: radius - r.height / 2, to: blob)
-    }
     func hide() {
         guard up else { return }
         up = false; alphaValue = 0
-        layer?.fade(from: 1, over: 0.07)
-        CATransaction.begin(); CATransaction.setDisableActions(true)
-        drop(inside, Motion.summoning)
-        CATransaction.commit()
-        going = Task { try? await Task.sleep(for: .seconds(0.45 * Demo.slow)); if !Task.isCancelled { blob.isHidden = true } }
+        layer?.fade(from: 1, over: 0.08)
     }
     /// For the check: put away means put away.
-    var mistake: String? { up || blob.isHidden || home.contains(CGRect(origin: blob.position, size: blob.bounds.size)) ? nil : "an empty label was left at \(blob.position)" }
+    var mistake: String? { up == (alphaValue > 0) ? nil : "a label was left behind" }
 }
 
 /// An app's windows, over its icon. Click one to go there.
@@ -538,7 +506,17 @@ final class PeekView: NSView {
         setAccessibilityHidden(true)
     }
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
-    func paint() { layer?.backgroundColor = NSColor(Theme.shared.body).cgColor }
+    private let glass = Glass("peek")
+    func paint() {
+        if glass.layer.superlayer == nil { glass.layer.masksToBounds = true; glass.layer.cornerCurve = .continuous; glass.layer.cornerRadius = 20; glass.layer.zPosition = -1; layer?.addSublayer(glass.layer) }
+        glass.paint(extra: 0.2)
+    }
+    override func layout() {
+        super.layout()
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        glass.layer.frame = bounds; glass.frame = bounds
+        CATransaction.commit()
+    }
     override func acceptsFirstMouse(for _: NSEvent?) -> Bool { true }
 
     /// The way from the icon counts as part of it.

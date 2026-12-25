@@ -13,34 +13,67 @@ enum Filter {
         return f
     }
     static func blur(_ radius: CGFloat) -> NSObject? { make("gaussianBlur", "blur", ["inputRadius": radius]) }
-    static func threshold(_ color: CGColor) -> NSObject? { make("alphaThreshold", "threshold", ["inputColor": color]) }
+    static func saturate(_ amount: CGFloat) -> NSObject? { make("colorSaturate", "saturate", ["inputAmount": amount]) }
+    /// Every colour times `gain`, plus `lift`: white comes down to where white words can be read on it, and black comes up a little.
+    static func level(gain: CGFloat, lift: CGFloat) -> NSObject? {
+        var m = [Float](repeating: 0, count: 20)
+        for i in 0..<3 { m[i * 6] = Float(gain); m[i * 5 + 4] = Float(lift) }
+        m[18] = 1
+        return make("colorMatrix", "level", ["inputColorMatrix": NSValue(bytes: &m, objCType: "{CAColorMatrix=ffffffffffffffffffff}")])
+    }
 }
 
-/// The islands' bodies, as one liquid. They are blurred together and cut off sharp again, so two that come close
-/// reach for each other, and one that leaves another stretches a neck and snaps free. All of it is drawn by the
-/// window server; Brim only says where the bodies go.
-final class Goo {
-    let layer = CALayer()
-    private var bodies: [String: CALayer] = [:]
-    /// How far apart bodies must be to let go of each other: a little less than the bar's gap.
-    private static let reach: CGFloat = 6
-    private(set) var isLiquid = false
-
-    init() { layer.name = "goo" }
-
-    func body(_ key: String) -> CALayer {
-        if let b = bodies[key] { return b }
-        let b = CALayer()
-        b.anchorPoint = .zero; b.cornerCurve = .continuous; b.isHidden = true
-        bodies[key] = b
-        layer.addSublayer(b)
-        return b
+/// What the islands are made of.
+enum Look: String, CaseIterable, Identifiable {
+    /// A warm brown, the wallpaper's own colour, glass, or nearly black.
+    case brown, wallpaper, clear, dark
+    var id: String { rawValue }
+    var name: String { rawValue.capitalized }
+    var isGlass: Bool { self == .clear }
+    /// Glass: how much of what is behind shows, and how far black is lifted.
+    var gain: CGFloat { 0.6 }
+    var lift: CGFloat { 0.08 }
+    /// Glass cards carry many small words and lie over windows, so they are thicker than the islands.
+    var veil: CGColor { CGColor(gray: isGlass ? 0.17 : 0, alpha: isGlass ? 0.32 : 0) }
+    /// An open panel goes from the island's colour, by the bar, to a deeper one.
+    var depths: [CGColor] {
+        switch self {
+        case .brown, .wallpaper: [0, 0.08, 0.17, 0.24].map { CGColor(gray: 0, alpha: $0) }
+        case .clear: [veil, veil, veil, veil]
+        case .dark: [0, 0.55, 0.9, 1].map { CGColor(gray: 0, alpha: $0) }
+        }
     }
-    func paint(_ color: CGColor) {
-        for b in bodies.values { b.backgroundColor = color }
-        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency, let blur = Filter.blur(Self.reach), let cut = Filter.threshold(color) else { layer.filters = nil; isLiquid = false; return }
-        layer.filters = [blur, cut]
-        isLiquid = true
+    /// How much of the wallpaper's light is in it, and how bright its edge is.
+    var glow: Float { self == .dark ? 0.55 : self == .clear ? 0.3 : 0.38 }
+    var rim: CGFloat { switch self { case .brown, .wallpaper: 0.13; case .clear: 0.2; case .dark: 0 } }
+
+    static var now: Look { let l = Prefs.shared.look; return l.isGlass && (NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency || !Glass.isThere) ? .dark : l }
+}
+
+/// A piece of glass: what is behind the window, blurred, a little richer in colour, and evened out so that white words
+/// can be read on all of it. The window server keeps it up to date; Brim draws nothing.
+final class Glass {
+    private static let kind = NSClassFromString("CABackdropLayer") as? CALayer.Type
+    static let isThere = kind != nil && Filter.level(gain: 1, lift: 0) != nil && Filter.blur(1) != nil
+    let layer = CALayer()
+    private let behind: CALayer?, tint = CALayer()
+
+    init(_ name: String) {
+        behind = Self.kind?.init()
+        behind?.setValue(true, forKey: "windowServerAware"); behind?.setValue("brim." + name, forKey: "groupName")
+        // A quarter of the pixels is plenty for something this blurred.
+        behind?.setValue(0.25, forKey: "scale")
+        if let behind { layer.addSublayer(behind) }
+        layer.addSublayer(tint)
+    }
+    var frame: CGRect { get { tint.frame } set { behind?.frame = newValue; tint.frame = newValue } }
+    func paint(extra: CGFloat = 0) {
+        let look = Look.now, body = NSColor(Theme.shared.body)
+        guard look.isGlass, let behind else { behind?.isHidden = true; tint.backgroundColor = body.cgColor; return }
+        behind.isHidden = false
+        behind.filters = [Filter.blur(30), Filter.saturate(1.7), Filter.level(gain: look.gain, lift: look.lift)].compactMap { $0 }
+        let v = min(0.8, Theme.shared.shade(for: look) + extra)
+        tint.backgroundColor = (body.usingColorSpace(.sRGB)?.blended(withFraction: 0.5, of: .black) ?? .black).withAlphaComponent(v).cgColor
     }
 }
 
@@ -56,6 +89,10 @@ extension NSFont {
         let d = NSFontDescriptor(fontAttributes: [.family: "Figtree", .traits: [NSFontDescriptor.TraitKey.weight: weight.rawValue]])
         guard let f = NSFont(descriptor: d, size: size), f.familyName == "Figtree" else { return .systemFont(ofSize: size, weight: weight) }
         return f
+    }
+    /// Every digit as wide as the next, so that nothing beside a clock moves when the minute does.
+    var evenDigits: NSFont {
+        NSFont(descriptor: fontDescriptor.addingAttributes([.featureSettings: [[NSFontDescriptor.FeatureKey.typeIdentifier: kNumberSpacingType, .selectorIdentifier: kMonospacedNumbersSelector]]]), size: pointSize) ?? self
     }
 }
 

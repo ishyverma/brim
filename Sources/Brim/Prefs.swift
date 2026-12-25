@@ -28,8 +28,13 @@ typealias Local = SwiftUI.State
     var searchKey: HotKey.Choice { didSet { save(searchKey.rawValue, forKey: "searchKey") } }
     /// The bar takes the Dock's place while Brim runs.
     var replacesDock: Bool { didSet { save(replacesDock, forKey: "replacesDock") } }
+    /// The menu bar gives way to the strip beside the notch.
+    var replacesMenuBar: Bool { didSet { save(replacesMenuBar, forKey: "replacesMenuBar"); Crown.shared.check() } }
+    /// Other apps' icons on it, all or folded away.
+    var showsExtras: Bool { didSet { save(showsExtras, forKey: "showsExtras") } }
     /// The islands, left to right. Drag them on the bar to change it.
     var row: [Widget] { didSet { save(row.map(\.rawValue), forKey: "row") } }
+    var look: Look { didSet { save(look.rawValue, forKey: "look"); Theme.shared.restyle() } }
     var size: Size { didSet { save(size.rawValue, forKey: "size") } }
     var magnifies: Bool { didSet { save(magnifies, forKey: "magnifies") } }
     var atTop: Bool { didSet { save(atTop, forKey: "atTop") } }
@@ -41,20 +46,23 @@ typealias Local = SwiftUI.State
     var windowKeys: Bool { didSet { save(windowKeys, forKey: "windowKeys"); HotKey.setWindows() } }
     var zones: [String] { didSet { save(zones, forKey: "zones") } }
 
-    static let defaultRow: [Widget] = [.ai, .status, .pill, .apps, .github, .screen]
+    static let defaultRow: [Widget] = [.ai, .status, .music, .pill, .apps, .focus, .notes, .devices, .github]
 
     private init() {
-        d.register(defaults: ["replacesDock": true, "magnifies": true, "badges": true, "windowKeys": Arrange.rival == nil])
+        d.register(defaults: ["replacesDock": true, "replacesMenuBar": true, "magnifies": true, "badges": true, "windowKeys": Arrange.rival == nil])
         welcomed = d.bool(forKey: "welcomedToBar")
         personalFolders = d.bool(forKey: "personalFolders")
         city = d.string(forKey: "city") ?? ""
         searchKey = HotKey.Choice(rawValue: d.string(forKey: "searchKey") ?? "") ?? .shiftCommandSpace
         replacesDock = d.bool(forKey: "replacesDock")
+        replacesMenuBar = d.bool(forKey: "replacesMenuBar")
+        showsExtras = Demo.isOn ? Demo.arguments.contains("--extras") : d.bool(forKey: "showsExtras")
         var seen = Set<Widget>()
         let saved = Demo.isOn ? [] : (d.stringArray(forKey: "row") ?? []).compactMap(Widget.init).filter { seen.insert($0).inserted }
         // The pill and the apps are the bar; the rest is up to you.
         row = saved.isEmpty ? Self.defaultRow : saved + [.pill, .apps].filter { !saved.contains($0) }
         size = Size(rawValue: Demo.value("--size") ?? d.string(forKey: "size") ?? "") ?? .medium
+        look = Look(rawValue: Demo.value("--look") ?? d.string(forKey: "look") ?? "") ?? .brown
         magnifies = d.bool(forKey: "magnifies")
         atTop = Demo.isOn ? Demo.arguments.contains("--top") : d.bool(forKey: "atTop")
         badges = d.bool(forKey: "badges")
@@ -62,6 +70,13 @@ typealias Local = SwiftUI.State
         clips = Demo.isOn || d.bool(forKey: "clips")
         windowKeys = d.bool(forKey: "windowKeys")
         zones = d.stringArray(forKey: "zones") ?? ["Europe/London", "America/New_York", "Asia/Tokyo"]
+        // Islands that came later join a bar that was there before them, next to the apps, once.
+        if !Demo.isOn, !saved.isEmpty, !d.bool(forKey: "metNewIslands"), let at = row.firstIndex(of: .apps) {
+            row.insert(contentsOf: [.focus, .notes, .devices].filter { !row.contains($0) }, at: at + 1)
+            if !row.contains(.music) { row.insert(.music, at: at) }
+            d.set(row.map(\.rawValue), forKey: "row")
+        }
+        if !Demo.isOn { d.set(true, forKey: "metNewIslands") }
         if let r = Demo.value("--row") { row = r.split(separator: ",").compactMap { Widget(rawValue: String($0)) } }
     }
 

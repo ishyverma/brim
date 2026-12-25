@@ -1,4 +1,5 @@
 import AppKit
+import BrimCore
 import Observation
 import SwiftUI
 
@@ -130,32 +131,51 @@ import SwiftUI
 
 // MARK: The system's Dock
 
-/// Puts the Dock away while Brim runs and gives it back as it was.
+/// Puts the Dock out of sight while Brim runs and gives it back as it was.
 ///
-/// The Dock can hide itself; Brim turns that on, with a wait so long that it never comes back by accident. What
-/// the settings were is written down first, and a small keeper process puts them back if Brim should crash.
+/// With the bar at the bottom the Dock stays, under the bar and as tall as the room the bar needs, so macOS itself keeps
+/// every window above it. Otherwise it hides itself, with a wait so long that it never comes back by accident. What the
+/// settings were is written down first, and a small keeper process puts them back if Brim should crash.
 nonisolated enum SystemDock {
     private static var domain: CFString { "com.apple.dock" as CFString }
-    private static let keys = ["autohide", "autohide-delay"]
     private static var note: URL { URL.applicationSupportDirectory.appending(path: "Brim/dock-before.plist") }
     private static var owner: URL { URL.applicationSupportDirectory.appending(path: "Brim/dock-owner") }
     static var isAway: Bool { FileManager.default.fileExists(atPath: note.path) }
+    /// It is there, below the bar.
+    nonisolated(unsafe) private(set) static var isUnder = false
+    /// How much taller than its icons the Dock is, with the gap below it.
+    static let around: CGFloat = 20
+    /// Which settings the note speaks of. One that was not set is not in the note, and has to be told from one nobody looked at.
+    private static let list = "brim-keys", first = ["autohide", "autohide-delay"]
 
-    static func hide() {
+    /// `room` is what the bar needs at the bottom, or nil when it is somewhere else.
+    static func hide(room: CGFloat?) {
         try? "\(getpid())".write(to: owner, atomically: true, encoding: .utf8)
         keep()
-        guard !isAway else { return } // Still away from last time, and the note holds what came before that.
-        var before: [String: Any] = [:]
-        for k in keys { if let v = CFPreferencesCopyAppValue(k as CFString, domain) { before[k] = v } }
+        var want: [String: NSObject] = ["autohide": (room == nil) as NSNumber, "autohide-delay": 1000.0 as NSNumber]
+        if let room {
+            // Nothing of it may rise over the bar: no hopping, no growing icons.
+            want["tilesize"] = Double(max(16, room - around)) as NSNumber
+            want["launchanim"] = false as NSNumber; want["no-bouncing"] = true as NSNumber; want["magnification"] = false as NSNumber
+            want["orientation"] = "bottom" as NSString
+        }
+        // Still away from last time: the note holds what came before that, and only learns what it did not know.
+        var before = read() ?? [list: [String]()]
+        var listed = before[list] as? [String] ?? first
+        for k in want.keys where !listed.contains(k) { listed.append(k); if let v = CFPreferencesCopyAppValue(k as CFString, domain) { before[k] = v } }
+        before[list] = listed
         guard let data = try? PropertyListSerialization.data(fromPropertyList: before, format: .xml, options: 0), (try? data.write(to: note, options: .atomic)) != nil else { return }
-        CFPreferencesSetAppValue("autohide" as CFString, kCFBooleanTrue, domain)
-        CFPreferencesSetAppValue("autohide-delay" as CFString, 1000.0 as CFNumber, domain)
-        restart()
+        isUnder = room != nil
+        var changed = false
+        for (k, v) in want where !v.isEqual(CFPreferencesCopyAppValue(k as CFString, domain)) { CFPreferencesSetAppValue(k as CFString, v, domain); changed = true }
+        if changed { restart() }
     }
+    private static func read() -> [String: Any]? { (try? Data(contentsOf: note)).flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) as? [String: Any] } }
 
     static func restore() {
-        guard let data = try? Data(contentsOf: note), let before = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else { return }
-        for k in keys { CFPreferencesSetAppValue(k as CFString, before[k] as CFPropertyList?, domain) }
+        isUnder = false
+        guard let before = read() else { return }
+        for k in before[list] as? [String] ?? first { CFPreferencesSetAppValue(k as CFString, before[k] as CFPropertyList?, domain) }
         try? FileManager.default.removeItem(at: note)
         restart()
     }
@@ -191,9 +211,56 @@ nonisolated enum SystemDock {
 
 // MARK: Room for the bar
 
-/// macOS keeps space free for its own Dock only. With the Accessibility permission Brim shortens a window that
-/// would run under the bar; without it the bar steps aside. In full screen it is not there at all: the panel does
-/// not join those spaces, so macOS slides it away with the desktop and Brim has nothing to do.
+/// Two things the window server is told directly. Both are private, and looked up by name: without them windows can
+/// run under the bar, and the menu bar stays where it is.
+nonisolated enum WindowServer {
+    nonisolated(unsafe) private static let handle = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY)
+    private static func function<T>(_ name: String, as type: T.Type) -> T? { handle.flatMap { dlsym($0, name) }.map { unsafeBitCast($0, to: type) } }
+    private static let me = function("SLSMainConnectionID", as: (@convention(c) () -> Int32).self)?() ?? 0
+    private static let set = function("SLSSetDockRectWithReason", as: (@convention(c) (Int32, CGRect, Int32) -> Int32).self)
+    private static let get = function("SLSGetDockRectWithReason", as: (@convention(c) (Int32, UnsafeMutablePointer<CGRect>, UnsafeMutablePointer<Int32>) -> Int32).self)
+    private static let alpha = function("SLSSetMenuBarInsetAndAlpha", as: (@convention(c) (Int32, Double, Double, Float) -> Int32).self)
+    static let canHideMenuBar = alpha != nil
+
+    /// Where the Dock is, from the top left. Without height it is hidden.
+    static var dock: CGRect? { var now = CGRect.zero, reason: Int32 = 0; return get.flatMap { $0(me, &now, &reason) == 0 ? now : nil } }
+    /// For when the Dock is hidden and the bar is not in its place: apps that start from now on leave this free.
+    static func keep(_ r: CGRect) {
+        guard let set, let get else { return }
+        var now = CGRect.zero, reason: Int32 = 0
+        if get(me, &now, &reason) == 0, now == r { return }
+        _ = set(me, r, r.height > 0 ? 1 : 5)
+    }
+    private static let make = function("SLSSpaceCreate", as: (@convention(c) (Int32, Int32, CFDictionary?) -> UInt64).self)
+    private static let raise = function("SLSSpaceSetAbsoluteLevel", as: (@convention(c) (Int32, UInt64, Int32) -> Int32).self)
+    private static let show = function("SLSShowSpaces", as: (@convention(c) (Int32, CFArray) -> Int32).self)
+    private static let add = function("SLSAddWindowsToSpaces", as: (@convention(c) (Int32, CFArray, CFArray) -> Int32).self)
+    private static let active = function("SLSGetActiveSpace", as: (@convention(c) (Int32) -> UInt64).self)
+    private static let kind = function("SLSSpaceGetType", as: (@convention(c) (Int32, UInt64) -> Int32).self)
+    /// A space of Brim's own, always shown, at the same height as the desktops.
+    private static let place: UInt64? = {
+        guard let make, let raise, let show, add != nil else { return nil }
+        let s = make(me, 1, nil)
+        guard s != 0 else { return nil }
+        _ = raise(me, s, 0); _ = show(me, [s] as CFArray)
+        return s
+    }()
+    /// Fixes a window to the screen as the Dock is: desktops slide past below it. Without this it would slide along with
+    /// them and leave the Dock bare. macOS forgets it when the window is ordered in again.
+    @MainActor static func pin(_ w: NSWindow) { if let place, let add, w.windowNumber > 0 { _ = add(me, [w.windowNumber] as CFArray, [place] as CFArray) } }
+    /// A full-screen app is a space of its own, and Brim's has to be above it for the bar to come up there.
+    static func lift(_ on: Bool) { if let place { _ = raise?(me, place, on ? 1 : 0) } }
+    /// Another app has the whole screen.
+    static var isFullScreen: Bool { guard let active, let kind else { return false }; return kind(me, active(me)) == 4 }
+
+    /// Lasts only as long as Brim does: when it ends, however it ends, the menu bar is back.
+    static func showMenuBar(_ on: Bool) { _ = alpha?(me, 0, 1, on ? 1 : 0) }
+    /// Too faint to see, but there: a click goes through what is wholly invisible.
+    static func hintMenuBar() { _ = alpha?(me, 0, 1, 0.08) }
+}
+
+/// The Dock lies under the bar, so windows stop above it by themselves. In full screen the bar is not there at all, until
+/// the pointer goes to the edge and calls it, as the Dock would come.
 @Observable final class Room {
     static let shared = Room()
     /// The bar is past the screen's edge.
@@ -201,8 +268,10 @@ nonisolated enum SystemDock {
     @ObservationIgnored private var wanted = false
     @ObservationIgnored private var peeking = false
     @ObservationIgnored private var leaving: Task<Void, Never>?
+    @ObservationIgnored private var coming: Task<Void, Never>?
     @ObservationIgnored private var looking: Task<Void, Never>?
-    @ObservationIgnored private var fitted: (window: CGWindowID, tries: Int) = (0, 0)
+    /// Another app has the whole screen.
+    @ObservationIgnored private(set) var isFull = false
 
     nonisolated struct Window: Sendable { let id: CGWindowID, pid: pid_t, bounds: CGRect }
     /// Ordinary windows on screen, front to back, in Quartz coordinates.
@@ -218,85 +287,136 @@ nonisolated enum SystemDock {
 
     func start() {
         guard !Demo.isOn else { return }
-        for name in [NSWorkspace.didActivateApplicationNotification, NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.didHideApplicationNotification, NSWorkspace.didUnhideApplicationNotification] {
+        for name in [NSWorkspace.didActivateApplicationNotification, NSWorkspace.didHideApplicationNotification, NSWorkspace.didUnhideApplicationNotification] {
             NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { _ in
-                MainActor.assumeIsolated { Room.shared.look() }
+                MainActor.assumeIsolated { Room.shared.hear(); Room.shared.look() }
             }
         }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { Room.shared.spaceChanged() }
+        }
         // For windows that move by themselves or by a shortcut.
-        let t = Timer(timeInterval: 2, repeats: true) { _ in MainActor.assumeIsolated { Room.shared.look() } }
+        let t = Timer(timeInterval: 2, repeats: true) { _ in MainActor.assumeIsolated { Room.shared.keep(); Room.shared.hear(); Room.shared.look() } }
         t.tolerance = 0.6
         RunLoop.main.add(t, forMode: .common)
-        look()
+        spaceChanged()
     }
+
+    // MARK: Space
+
+    var reach: CGFloat { 8 + Island.shared.barHeight + 6 }
+    /// Only where the Dock cannot lie under the bar: then the room is asked for here, and apps hear of it as they start.
+    func keep() {
+        guard !Demo.isOn, !SystemDock.isUnder, let screen = Panel.screen, let main = NSScreen.screens.first else { return }
+        let f = screen.frame, on = Prefs.shared.replacesDock && !Prefs.shared.atTop && SystemDock.isAway
+        guard on || holds else { return }
+        holds = on
+        WindowServer.keep(CGRect(x: f.minX, y: main.frame.maxY - f.minY - (on ? reach : 0), width: f.width, height: on ? reach : 0))
+    }
+    @ObservationIgnored private var holds = false
 
     /// Asks for the windows away from the main thread; only the answer comes back to it.
     func look() {
         looking?.cancel()
         looking = Task {
             let all = await Self.read()
-            guard !Task.isCancelled, NSEvent.pressedMouseButtons == 0, let screen = Panel.screen, let main = NSScreen.screens.first, Panel.shared.isOnActiveSpace else { return }
-            guard let front = NSWorkspace.shared.frontmostApplication?.processIdentifier, let w = all.first(where: { $0.pid == front }) else { return settle(false) }
-            // Only where there are islands: a small window in a corner bothers nobody.
-            let bar = Island.shared.homes.values.reduce(CGRect.null) { $0.union($1) }.offsetBy(dx: screen.frame.minX, dy: 0)
-            guard !bar.isNull, w.bounds.maxX > bar.minX, w.bounds.minX < bar.maxX else { return settle(false) }
-            let reach = Island.shared.margin + Island.shared.barHeight + 6, canvasTop = main.frame.maxY - Panel.shared.frame.maxY
-            if Prefs.shared.atTop {
-                // Nothing goes above the menu bar, so a window there can only make room by moving down, which is its owner's business.
-                return settle(w.bounds.minY < canvasTop + reach - 2)
+            guard !Task.isCancelled, let screen = Panel.screen, let main = NSScreen.screens.first, !isFull else { return }
+            let frame = CGRect(x: screen.frame.minX, y: main.frame.maxY - screen.frame.maxY, width: screen.frame.width, height: screen.frame.height)
+            let mine = getpid(), others = all.filter { $0.pid != mine }
+            // One desktop is still sliding over another. What is seen now is true of neither.
+            if others.contains(where: { $0.bounds.width >= frame.width - 1 && abs($0.bounds.minX - frame.minX) > 1 }) {
+                try? await Task.sleep(for: .milliseconds(120))
+                if !Task.isCancelled { look() }
+                return
             }
-            let top = main.frame.maxY - screen.frame.minY - reach
-            guard w.bounds.maxY > top + 2, w.bounds.minY < top + reach else { return settle(false) }
-            // A window that will not get shorter is left alone after two tries.
-            if AXIsProcessTrusted(), !(fitted.window == w.id && fitted.tries >= 2) {
-                fitted = (w.id, fitted.window == w.id ? fitted.tries + 1 : 1)
-                if await Self.shorten(w, to: top) { fitted.tries = 0; return settle(false) }
-            }
-            settle(true)
+            Lining.shared.place(among: others)
+            guard NSEvent.pressedMouseButtons == 0 else { return }
+            // Something that fills the screen without being in full screen, a game or a film, is left to it once it has sent the Dock away.
+            let front = NSWorkspace.shared.frontmostApplication?.processIdentifier, first = others.first { $0.pid == front }
+            let fills = first.map { Fit.fills(top: $0.bounds.minY, bottom: $0.bounds.maxY, screen: (frame.minY, frame.maxY)) && $0.bounds.width >= frame.width - 1 } ?? false
+            settle(!Prefs.shared.atTop && fills && (!SystemDock.isUnder || (WindowServer.dock?.height ?? 0) < 8))
         }
     }
+    func mouseUp() { look() }
 
-    private func settle(_ tuck: Bool) { wanted = tuck; update() }
+    /// The window in front tells when it moves or changes size, so that what the bar lies on is right at once. Brim only
+    /// listens: where a window goes is between its app and macOS.
+    @ObservationIgnored private var hearing: (observer: AXObserver, pid: pid_t)?
+    @ObservationIgnored private var soon: Task<Void, Never>?
+    private func hear() {
+        guard !Demo.isOn, SystemDock.isUnder, let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier, pid != getpid(), hearing?.pid != pid, AXIsProcessTrusted() else { return }
+        if let o = hearing?.observer { CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(o), .commonModes); hearing = nil }
+        var made: AXObserver?
+        guard AXObserverCreate(pid, { _, _, _, _ in MainActor.assumeIsolated { Room.shared.stirred() } }, &made) == .success, let made else { return }
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.25)
+        for n in [kAXWindowResizedNotification, kAXWindowMovedNotification, kAXWindowCreatedNotification, kAXWindowMiniaturizedNotification, kAXFocusedWindowChangedNotification] { AXObserverAddNotification(made, app, n as CFString, nil) }
+        CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(made), .commonModes)
+        hearing = (made, pid)
+    }
+    /// At most some twenty times a second, however often it is told.
+    private func stirred() {
+        guard soon == nil else { return }
+        soon = Task { look(); try? await Task.sleep(for: .milliseconds(45)); soon = nil; look() }
+    }
+
+    private func settle(_ tuck: Bool) {
+        wanted = tuck; update()
+        guard tuck else { glancing?.cancel(); glancing = nil; return }
+        guard glancing == nil else { return }
+        // Not every app that fills the screen passes on where the pointer goes, so while the bar is away Brim looks for itself.
+        glancing = Task { while !Task.isCancelled { try? await Task.sleep(for: .milliseconds(80)); if !Task.isCancelled { Panel.shared.glance() } } }
+    }
+    @ObservationIgnored private var glancing: Task<Void, Never>?
     private func update() {
-        let t = wanted && !peeking && Island.shared.surface == .rest && Island.shared.carried == nil && !Panel.shared.hasKeys
+        // In full screen search and the switcher come alone, and the bar does not come with them.
+        let quiet = switch Island.shared.surface { case .rest: true; case .search, .switcher, .notice: isFull; default: false }
+        let t = wanted && !peeking && quiet && Island.shared.carried == nil && !Panel.shared.hasKeys
         if t != tucked { tucked = t; Bar.shared.apply(t ? Motion.closing : Motion.opening) }
     }
     func surfaceChanged() { update() }
 
-    /// The pointer at the very edge calls the bar back, at once.
+    // MARK: Full screen
+
+    private func spaceChanged() {
+        coming?.cancel(); coming = nil
+        leaving?.cancel(); leaving = nil
+        let full = WindowServer.isFullScreen
+        if full != isFull { peeking = false; WindowServer.lift(full) }
+        isFull = full
+        Crown.shared.spaceChanged(full: full)
+        if full { settle(true); Lining.shared.place(among: nil); return }
+        settle(false)
+        keep()
+        // The windows of this desktop, and once more when the last of them has come to rest.
+        Task { for wait in [0, 120, 400] { try? await Task.sleep(for: .milliseconds(wait)); if !isFull { look() } } }
+    }
+
+    /// The pointer at the very edge calls the bar back.
     func pointer(atEdge: Bool, near: Bool) {
         guard wanted else { peeking = false; return }
         if atEdge || (peeking && near) {
             leaving?.cancel(); leaving = nil
-            if !peeking { peeking = true; update() }
-        } else if peeking, leaving == nil {
-            leaving = Task {
-                try? await Task.sleep(for: .milliseconds(300))
+            guard !peeking, coming == nil else { return }
+            // Brushing past the edge is not asking for it.
+            coming = Task {
+                try? await Task.sleep(for: .milliseconds(90))
                 guard !Task.isCancelled else { return }
-                leaving = nil; peeking = false; update()
+                coming = nil
+                guard wanted, Panel.shared.isAtEdge else { return }
+                peeking = true; update()
             }
+            return
         }
-    }
-
-    /// Off the main thread: an app that has hung answers late, and the bar must not wait with it.
-    @concurrent private static func shorten(_ w: Window, to top: CGFloat) async -> Bool {
-        let height = top - w.bounds.minY
-        guard height > 240, let f = dlsym(dlopen("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices", RTLD_LAZY), "_AXUIElementGetWindow") else { return false }
-        let windowNumber = unsafeBitCast(f, to: (@convention(c) (AXUIElement, UnsafeMutablePointer<CGWindowID>) -> AXError).self)
-        let app = AXUIElementCreateApplication(w.pid)
-        AXUIElementSetMessagingTimeout(app, 0.25)
-        var list: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &list) == .success, let all = list as? [AXUIElement] else { return false }
-        for x in all {
-            var id = CGWindowID(0), full: CFTypeRef?
-            guard windowNumber(x, &id) == .success, id == w.id else { continue }
-            if AXUIElementCopyAttributeValue(x, "AXFullScreen" as CFString, &full) == .success, full as? Bool == true { return false }
-            var size = CGSize(width: w.bounds.width, height: height)
-            guard let v = AXValueCreate(.cgSize, &size), AXUIElementSetAttributeValue(x, kAXSizeAttribute as CFString, v) == .success else { return false }
-            var got: CFTypeRef?, now = CGSize.zero
-            guard AXUIElementCopyAttributeValue(x, kAXSizeAttribute as CFString, &got) == .success, let got, AXValueGetValue(got as! AXValue, .cgSize, &now) else { return false }
-            return now.height <= height + 2
+        coming?.cancel(); coming = nil
+        guard peeking, leaving == nil else { return }
+        leaving = Task {
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            leaving = nil
+            // Something is open: stay until it is not.
+            while Island.shared.surface != .rest || Bar.shared.peek.isUp { try? await Task.sleep(for: .milliseconds(200)); if Task.isCancelled { return } }
+            peeking = false; update()
         }
-        return false
     }
 }

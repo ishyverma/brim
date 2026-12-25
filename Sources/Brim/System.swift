@@ -1,7 +1,6 @@
 import AppKit
 import AudioToolbox
 import CoreAudio
-import CoreWLAN
 import IOKit.ps
 import IOKit.pwr_mgt
 import Observation
@@ -25,7 +24,6 @@ enum Private {
     private(set) var muted = false
     private(set) var output = ""
     private(set) var brightness: Float?
-    private(set) var wifi = false
     private(set) var dark = false
     private(set) var awake = false
     private(set) var battery: Int?
@@ -39,7 +37,7 @@ enum Private {
     @ObservationIgnored private var warnedLow = false
 
     func start() {
-        if Demo.isOn { volume = 0.55; output = "MacBook Pro Speakers"; brightness = 0.7; wifi = true; dark = true; battery = 84; minutesLeft = 320; return }
+        if Demo.isOn { volume = 0.55; output = "MacBook Pro Speakers"; brightness = 0.7; dark = true; battery = 84; minutesLeft = 320; return }
         readPower(first: true)
         let source = IOPSNotificationCreateRunLoopSource({ _ in MainActor.assumeIsolated { System.shared.readPower() } }, nil)?.takeRetainedValue()
         if let source { CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes) }
@@ -55,7 +53,7 @@ enum Private {
     func refresh() {
         guard !Demo.isOn else { return }
         dark = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        wifi = CWWiFiClient.shared().interface()?.powerOn() ?? false
+        WiFi.shared.read()
         var b: Float = 0
         if let get = Private.getBrightness, get(CGMainDisplayID(), &b) == 0 { brightness = b } else { brightness = nil }
         readVolume()
@@ -109,10 +107,6 @@ enum Private {
     // MARK: Switches
 
     func setBrightness(_ v: Float) { brightness = v; if !Demo.isOn { _ = Private.setBrightness?(CGMainDisplayID(), v) } }
-    func toggleWiFi() {
-        guard let i = CWWiFiClient.shared().interface() else { return }
-        do { try i.setPower(!wifi); wifi.toggle() } catch { Self.openSettings("com.apple.wifi-settings-extension") }
-    }
     func toggleDark() { dark.toggle(); Private.setDark?(dark) }
     func toggleAwake() {
         if awake { IOPMAssertionRelease(assertion); awake = false; return }

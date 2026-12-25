@@ -47,6 +47,8 @@ enum HotKey {
                 case 3: Switcher.shared.step(-1)
                 case 4: Panel.shared.startKeys()
                 case 5: Island.shared.toggleClips()
+                case 6: Crown.shared.toggleKeys()
+                case 20...25: if let k = Crown.Key(rawValue: Int(pressed) - 20) { Crown.shared.key(k) }
                 default: HotKey.move(pressed)
                 }
             }
@@ -56,6 +58,7 @@ enum HotKey {
         register(kVK_Tab, optionKey | shiftKey, 3)
         register(kVK_ANSI_B, optionKey | controlKey, 4)
         register(kVK_ANSI_V, optionKey | controlKey, 5)
+        register(kVK_ANSI_M, optionKey | controlKey, 6)
         setSearch()
         setWindows()
     }
@@ -67,6 +70,17 @@ enum HotKey {
         guard !Demo.isOn else { return }
         held.forEach { UnregisterEventHotKey($0) }
         held = Prefs.shared.windowKeys ? windows.compactMap { register($0.key, optionKey | controlKey, $0.id) } : []
+    }
+
+    /// Arrows, Return and Escape belong to an open menu, and to nobody else for that long. The app underneath keeps the
+    /// keyboard, so what its menus do still happens to the window you were in.
+    private static var lent: [EventHotKeyRef] = []
+    static func menuKeys(_ on: Bool) {
+        lent.forEach { UnregisterEventHotKey($0) }
+        lent = []
+        guard on, !Demo.isOn else { return }
+        let keys = Crown.shared.tab == nil ? [(kVK_UpArrow, 20), (kVK_DownArrow, 21), (kVK_LeftArrow, 22), (kVK_RightArrow, 23), (kVK_Return, 24), (kVK_Escape, 25)] : [(kVK_Escape, 25)]
+        lent = keys.compactMap { register($0.0, 0, UInt32($0.1)) }
     }
 
     static func setSearch() {
