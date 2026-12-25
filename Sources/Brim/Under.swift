@@ -124,7 +124,7 @@ final class Lining: NSPanel {
 
     /// `among`: the windows on screen, in Quartz coordinates. Nil when nobody has looked.
     func place(among windows: [Room.Window]?) {
-        guard !Demo.isOn, !Room.shared.isFull, SystemDock.isUnder || (expected?.until ?? .distantPast) > .now, let screen = Panel.screen else { if isVisible { orderOut(nil) }; return }
+        guard !Demo.isOn, !Room.shared.isFull, SystemDock.isUnder || (expected?.until ?? .distantPast) > .now, let screen = Panel.screen else { if isVisible { orderOut(nil) }; if !SystemDock.isUnder { span = nil }; return }
         var r = WindowServer.dock ?? .zero
         if r.height < 8 || r.width < 8 {
             // An app that has put the Dock away for itself, for a film or a game, gets the whole screen.
@@ -139,8 +139,10 @@ final class Lining: NSPanel {
             isBusy = windows.contains { $0.bounds.maxY > r.minY + 3 && $0.bounds.height < screen.frame.height - 1 && $0.bounds.maxX > r.minX && $0.bounds.minX < r.maxX }
         }
         dock = r
-        // Wallpaper over wallpaper cannot be seen, so there it may be a little wider than the Dock is just now.
-        let wide = isBusy || paper == nil ? r : r.insetBy(dx: -24, dy: 0), f = CGRect(x: max(screen.frame.minX, wide.minX), y: screen.frame.minY, width: min(wide.width, screen.frame.width), height: r.height - 1) // A window has a dark hairline round it, and that is not covered.
+        Hush.area = r.insetBy(dx: -40, dy: -12); Hush.shared.listen()
+        let now = (r.minX - screen.frame.minX)...(r.maxX + 0.5 - screen.frame.minX)
+        if span != now { span = now; Task { Bar.shared.apply(Motion.making) } }
+        let wide = r.insetBy(dx: -24, dy: 0), f = CGRect(x: max(screen.frame.minX, wide.minX), y: screen.frame.minY, width: min(wide.width, screen.frame.width), height: r.height)
         if frame != f { setFrame(f, display: false) }
         dress()
         if !isVisible { order(.below, relativeTo: Panel.shared.windowNumber); WindowServer.pin(self) }
