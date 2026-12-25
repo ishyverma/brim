@@ -333,6 +333,40 @@ final class CrownView: NSView {
         CATransaction.commit()
     }
 
+    /// The upper edge of the wallpaper.
+    var paper: CGImage? { didSet { if paper !== oldValue { hangSheet() } } }
+    private let sheet = CALayer()
+    /// While Mission Control closes, macOS draws its menu bar for a fifth of a second and will not be talked out of it. For
+    /// that long, and never otherwise, the wallpaper lies between it and the strip.
+    func bridge(_ on: Bool) {
+        burning?.cancel()
+        let was = sheet.superlayer == nil ? 0 : sheet.presentation()?.opacity ?? sheet.opacity
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        guard on, paper != nil, size.width > 0, !Room.shared.isFull else {
+            if sheet.opacity > 0 { sheet.opacity = 0; sheet.fade(from: was, over: 0.1) }
+            return
+        }
+        hangSheet()
+        // Told once for every picture that goes, it still comes up only once.
+        if sheet.opacity < 1 { sheet.opacity = 1; sheet.fade(from: was, over: 0.05) }
+        // Should the end never be heard of.
+        burning = Task { try? await Task.sleep(for: .seconds(1.2)); if !Task.isCancelled { bridge(false) } }
+    }
+    private var burning: Task<Void, Never>?
+    /// In its place and unseen, so that there is nothing left to prepare when it is needed.
+    private func hangSheet() {
+        guard size.width > 0 else { return }
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        if sheet.superlayer == nil { sheet.zPosition = -2; sheet.contentsGravity = .resize; sheet.opacity = 0; layer?.addSublayer(sheet) }
+        // The picture is as tall as a menu bar can be, and only its upper part is needed.
+        let seen = min(strip, Paper.brow) / Paper.brow, r = CGRect(x: 0, y: size.height - strip, width: size.width, height: strip)
+        if sheet.contents == nil || (sheet.contents as! CGImage?) !== paper { sheet.contents = paper }
+        sheet.contentsRect = CGRect(x: 0, y: 1 - seen, width: 1, height: seen)
+        if sheet.frame != r { sheet.frame = r }
+        CATransaction.commit()
+    }
+
     // MARK: What is on it
 
     private func word(_ s: String, bold: Bool = false, dim: CGFloat = 0.9) -> (CGFloat, () -> NSImage) {

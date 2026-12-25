@@ -41,7 +41,7 @@ enum Paper {
             if known.isEmpty { Theme.shared.named() }
         }
     }
-    private static func use(_ s: Sheet) { Lining.shared.paper = s.band; if let p = s.palette { Theme.shared.saw(p) } }
+    private static func use(_ s: Sheet) { Lining.shared.paper = s.band; Crown.shared.view.paper = s.top; if let p = s.palette { Theme.shared.saw(p) } }
 
     @concurrent private static func read(_ size: CGSize) async -> Sheet? {
         guard let picture else { return nil }
