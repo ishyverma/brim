@@ -3,9 +3,11 @@ import AppKit
 /// The wallpaper as it is on the screen. macOS will name a picture for it, but for a plain colour, a film or a
 /// wallpaper of its own that is some other picture; what is drawn is always right.
 enum Paper {
-    /// What is needed of one: the lowest band, for the cover, and its colours.
-    nonisolated struct Sheet: @unchecked Sendable { let band: CGImage, palette: Palette? }
+    /// What is needed of one: a band along the lower edge and one along the upper, and its colours.
+    nonisolated struct Sheet: @unchecked Sendable { let band: CGImage, top: CGImage, palette: Palette? }
     nonisolated static let band: CGFloat = 96
+    /// As tall as a menu bar can be.
+    nonisolated static let brow: CGFloat = 48
     private static var known: [UInt64: (sheet: Sheet, stamp: Date, at: Date)] = [:]
     private static var reading: Task<Void, Never>?
 
@@ -52,13 +54,16 @@ enum Paper {
         // Two processes draw it between them, so it is taken as it lies, from the upper one down.
         guard let id = mine.first?[kCGWindowNumber as String] as? UInt32,
               let whole = picture(CGRect(origin: .zero, size: size), 12, id, 1)?.takeRetainedValue(), whole.width > 100 else { return nil }
-        let k = CGFloat(whole.width) / size.width, low = (band * k).rounded()
-        // Copied, or the band would keep the whole picture in memory.
-        guard let cut = whole.cropping(to: CGRect(x: 0, y: CGFloat(whole.height) - low, width: CGFloat(whole.width), height: low)),
+        let k = CGFloat(whole.width) / size.width
+        guard let low = strip(of: whole, from: CGFloat(whole.height) - (band * k).rounded(), high: (band * k).rounded()), let top = strip(of: whole, from: 0, high: (brow * k).rounded()) else { return nil }
+        return Sheet(band: low, top: top, palette: PaletteReader.read(whole))
+    }
+    /// Copied, or it would keep the whole picture in memory.
+    private nonisolated static func strip(of whole: CGImage, from y: CGFloat, high: CGFloat) -> CGImage? {
+        guard let cut = whole.cropping(to: CGRect(x: 0, y: y, width: CGFloat(whole.width), height: high)),
               let c = CGContext(data: nil, width: cut.width, height: cut.height, bitsPerComponent: 8, bytesPerRow: 0, space: whole.colorSpace ?? CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return nil }
         c.draw(cut, in: CGRect(x: 0, y: 0, width: cut.width, height: cut.height))
-        guard let kept = c.makeImage() else { return nil }
-        return Sheet(band: kept, palette: PaletteReader.read(whole))
+        return c.makeImage()
     }
 }
 
