@@ -43,6 +43,17 @@ import SwiftUI
             if on { raise() } else { view.close(); panel.orderOut(nil) }
         }
         WindowServer.showMenuBar(!on || called)
+        if on { Overview.shared.watch() }
+    }
+    /// Mission Control draws the menu bar anew when it opens and when it closes, and so does a change of desktop. For as long
+    /// as that takes, it is sent away again with every frame.
+    @ObservationIgnored private var holding: Task<Void, Never>?
+    func hold(for time: Duration = .milliseconds(1200)) {
+        guard isOn, !Demo.isOn else { return }
+        holding?.cancel()
+        WindowServer.showMenuBar(called)
+        let end = ContinuousClock.now + time
+        holding = Task { while !Task.isCancelled, ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(6)); if !Task.isCancelled, isOn, !view.isLent { WindowServer.showMenuBar(called) } } }
     }
     private func raise() {
         Menus.shared.start(); Extras.shared.start(); WiFi.shared.start()
@@ -63,6 +74,7 @@ import SwiftUI
         view.close()
         if isOn, full != isFull { if full { panel.orderOut(nil) } else { panel.orderFrontRegardless(); WindowServer.pin(panel) } }
         isFull = full
+        hold()
         call(full && NSEvent.mouseLocation.y > (Panel.screen?.frame.maxY ?? 0) - 40)
     }
     private func call(_ on: Bool) { guard isOn, on != called else { return }; called = on; WindowServer.showMenuBar(on) }
