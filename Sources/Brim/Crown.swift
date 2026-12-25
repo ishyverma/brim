@@ -490,7 +490,7 @@ final class CrownView: NSView {
     func moved(_ type: NSEvent.EventType) {
         let p = local, near = p.y > size.height - strip - 40 && p.x >= 0 && p.x <= size.width && p.y < size.height + 40
         guard near || wasNear || spot != nil || pressed != nil else { last = p; return }
-        if near, !wasNear, p.x < clear.left { Menus.shared.readAhead() }
+        if near, !wasNear { if p.x < clear.left { Menus.shared.readAhead() } else { Extras.shared.readAhead() } }
         wasNear = near
         updateThrough()
         let on = isle(at: p)
@@ -501,6 +501,8 @@ final class CrownView: NSView {
             switch on.cells[n].kind {
             case .menu(let m): if isMenu { open(.menu(m)) }
             case .rest: if isMenu { open(.rest) }
+            case .extra(let id): if isMenu, Extras.shared.known[id]?.isEmpty == false { open(.extra(id)) }
+            case .brim: if isMenu { open(.brim) }
             case .tab(let t): if !isMenu, t != .today || spot == .tab(.today) { open(.tab(t)) }
             default: break
             }
