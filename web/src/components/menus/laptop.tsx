@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { Signs } from "@/components/shared/signs";
 import { cn } from "@/lib/utils";
 
 const menus = [
@@ -136,7 +137,7 @@ export function Laptop() {
                       }}
                       className="flex h-8 w-full items-center justify-between rounded-xl px-3 hover:bg-white/14 focus-visible:bg-white/14"
                     >
-                      {what} <span className="text-white/60">{keys}</span>
+                      {what} <span className="text-white/60">{keys && <Signs>{keys}</Signs>}</span>
                     </button>
                   </li>
                 ))}

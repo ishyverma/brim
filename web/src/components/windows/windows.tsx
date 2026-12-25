@@ -1,4 +1,5 @@
 import { Heading } from "@/components/shared/heading";
+import { Signs } from "@/components/shared/signs";
 
 import { Switcher } from "./switcher";
 
@@ -15,7 +16,8 @@ export function Windows() {
       <div className="wrap grid gap-12 lg:grid-cols-[1fr_1.35fr] lg:items-center lg:gap-16">
         <div className="min-w-0">
           <Heading title="Two letters, and you’re there.">
-            Hold ⌥ and press Tab. Every window is a card, and a letter or two of its name finds it.
+            Hold <Signs>⌥</Signs> and press Tab. Every window is a card, and a letter or two of its name finds
+            it.
           </Heading>
           <dl data-calm="" className="mt-10 grid gap-4">
             {keys.map((entry) => (
@@ -26,7 +28,7 @@ export function Windows() {
                       key={key}
                       className="grid h-9 min-w-9 place-items-center rounded-xl bg-white px-2.5 font-sans text-[0.9375rem] font-semibold shadow-[0_2px_0_rgb(60_45_36/0.25)]"
                     >
-                      {key}
+                      <Signs>{key}</Signs>
                     </kbd>
                   ))}
                 </dt>
