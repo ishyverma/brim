@@ -198,7 +198,7 @@ final class Lining: NSPanel {
             if i >= old.count { l.mask = { let m = CAGradientLayer(); m.startPoint = CGPoint(x: 0, y: 0.5); m.endPoint = CGPoint(x: 1, y: 0.5); m.colors = [0, 1, 1, 0].map { CGColor(gray: 0, alpha: $0) }; return m }(); shadows.addSublayer(l) }
             // From the window's lower edge down; the soft ends lie half outside it.
             let soft: CGFloat = w.front ? 22 : 9, screen = Panel.screen?.frame.minX ?? 0
-            l.frame = CGRect(x: w.rect.minX + screen - frame.minX - soft, y: height + 1 + (dock.minY - w.rect.maxY) - far, width: w.rect.width + 2 * soft, height: far)
+            l.frame = CGRect(x: w.rect.minX + screen - frame.minX - soft, y: height + (dock.minY - w.rect.maxY) - far, width: w.rect.width + 2 * soft, height: far)
             l.startPoint = CGPoint(x: 0.5, y: 1); l.endPoint = CGPoint(x: 0.5, y: 0)
             l.colors = stops.map { CGColor(gray: 0, alpha: $0.1) }; l.locations = stops.map { NSNumber(value: $0.0 / far) }
             l.mask?.frame = l.bounds
