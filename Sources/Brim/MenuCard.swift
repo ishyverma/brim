@@ -14,6 +14,9 @@ final class MenuCard: BodyView {
     private var rows: [CGRect] = [], full = CGSize.zero, offset: CGFloat = 0
     private var words = CALayer()
     private let light = CALayer(), stage = CALayer(), fade = CAGradientLayer()
+    /// The menus side by side, as in `Reel`: only this moves, and each picture keeps its place on it.
+    private let strip = CALayer()
+    private var slot: CGFloat = 0, leaving: [(picture: CALayer, x: CGFloat, width: CGFloat)] = []
     private var going: Task<Void, Never>?
     static let pad: CGFloat = 6
     private static let row: CGFloat = 26, line: CGFloat = 11, inset: CGFloat = 12
@@ -23,7 +26,8 @@ final class MenuCard: BodyView {
         super.init()
         clip.layer?.addSublayer(stage)
         light.cornerCurve = .continuous; light.cornerRadius = 8; light.opacity = 0
-        stage.addSublayer(light); stage.addSublayer(words)
+        strip.anchorPoint = .zero
+        stage.addSublayer(light); stage.addSublayer(strip); strip.addSublayer(words)
         fade.startPoint = CGPoint(x: 0.5, y: 0); fade.endPoint = CGPoint(x: 0.5, y: 1)
         setAccessibilityRole(.menu)
     }
@@ -35,8 +39,9 @@ final class MenuCard: BodyView {
     /// The words need a thicker glass than the strip.
     func paint() { stage.backgroundColor = Look.now.veil }
 
-    /// `corner` is the top left. It unrolls from its upper edge; already up, it glides over and changes shape.
-    func show(_ l: [MenuEntry], corner: CGPoint, in canvas: CGSize, beside: CGRect? = nil, quick: Bool) {
+    /// `corner` is the top left. It unrolls from its upper edge; already up, it glides over and changes shape,
+    /// and its words turn like a page: `way` is 1 when the new menu is to the right of the old one, and -1 to the left.
+    func show(_ l: [MenuEntry], corner: CGPoint, in canvas: CGSize, beside: CGRect? = nil, way: CGFloat = 0, quick: Bool) {
         going?.cancel(); going = nil
         let before = words
         words = CALayer()
@@ -47,10 +52,10 @@ final class MenuCard: BodyView {
         if x + full.width > canvas.width - 8 { x = beside.map { $0.minX - 7 - full.width } ?? canvas.width - 8 - full.width }
         x = max(8, x).rounded(); y = max(10, y).rounded()
         // A list near the bottom moves up rather than being cut.
-        if beside != nil, full.height > h { let more = min(full.height, canvas.height - 60); y = max(10, corner.y - more); return place(CGRect(x: x, y: y, width: full.width, height: more), before, quick) }
-        place(CGRect(x: x, y: y, width: full.width, height: h), before, quick)
+        if beside != nil, full.height > h { let more = min(full.height, canvas.height - 60); y = max(10, corner.y - more); return place(CGRect(x: x, y: y, width: full.width, height: more), before, way, quick) }
+        place(CGRect(x: x, y: y, width: full.width, height: h), before, way, quick)
     }
-    private func place(_ f: CGRect, _ before: CALayer, _ quick: Bool) {
+    private func place(_ f: CGRect, _ before: CALayer, _ way: CGFloat, _ quick: Bool) {
         CATransaction.begin(); CATransaction.setDisableActions(true)
         layer?.removeAnimation(forKey: "gone")
         if !isUp, blob.isHidden { set(CGRect(x: f.minX, y: f.minY + f.height * 0.2, width: f.width, height: f.height * 0.8), radius: 16); layer?.fade(from: 0, over: 0.09) }
@@ -144,7 +149,7 @@ final class MenuCard: BodyView {
     private func settle() {
         let h = body.height
         offset = min(max(0, full.height - h), max(0, offset))
-        words.anchorPoint = .zero; words.position = CGPoint(x: 0, y: h - full.height + offset)
+        words.anchorPoint = .zero; words.position = CGPoint(x: slot, y: h - full.height + offset)
         guard full.height > h + 1 else { stage.mask = nil; return }
         let on = CGColor(gray: 0, alpha: 1), off = CGColor(gray: 0, alpha: 0)
         fade.frame = stage.bounds
