@@ -298,6 +298,9 @@ nonisolated enum WindowServer {
             MainActor.assumeIsolated { Room.shared.spaceChanged() }
         }
         // For windows that move by themselves or by a shortcut.
+        for name in [NSWorkspace.willLaunchApplicationNotification, NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
+            NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { _ in MainActor.assumeIsolated { Room.shared.chase() } }
+        }
         let t = Timer(timeInterval: 2, repeats: true) { _ in MainActor.assumeIsolated { Room.shared.keep(); Room.shared.hear(); Room.shared.look() } }
         t.tolerance = 0.6
         RunLoop.main.add(t, forMode: .common)
@@ -362,6 +365,18 @@ nonisolated enum WindowServer {
         guard soon == nil else { return }
         soon = Task { look(); try? await Task.sleep(for: .milliseconds(45)); soon = nil; look() }
     }
+
+    /// The Dock grows and shrinks with the apps that are open. The bar moves with it, so that nothing of it looks out.
+    private func chase() {
+        chasing?.cancel()
+        chasing = Task {
+            for _ in 0..<60 where !Task.isCancelled && !isFull {
+                if SystemDock.isUnder, let d = WindowServer.dock, d.height >= 8, d != Lining.shared.under { Lining.shared.place(among: nil) }
+                try? await Task.sleep(for: .milliseconds(25))
+            }
+        }
+    }
+    @ObservationIgnored private var chasing: Task<Void, Never>?
 
     private func settle(_ tuck: Bool) {
         wanted = tuck; update()
