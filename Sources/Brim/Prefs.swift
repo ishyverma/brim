@@ -84,7 +84,11 @@ typealias Local = SwiftUI.State
     var format = Swatches.Format(rawValue: UserDefaults.standard.string(forKey: "format") ?? "") ?? .hex { didSet { save(format.rawValue, forKey: "format") } }
 
     func toggle(_ w: Widget) {
-        if let i = row.firstIndex(of: w) { if w != .pill, w != .apps { row.remove(at: i) } } else { row.append(w) }
+        if let i = row.firstIndex(of: w) { if w != .pill, w != .apps { row.remove(at: i) }; return }
+        // A new one goes to the side that brings the apps nearer to the middle, where the Dock is behind them. A pill at the
+        // end keeps the corner.
+        if let apps = Island.shared.homes[.apps], apps.midX < Island.shared.canvas.width / 2, let at = row.firstIndex(of: .apps) { row.insert(w, at: at) }
+        else { row.insert(w, at: row.last == .pill ? row.count - 1 : row.count) }
     }
 }
 
