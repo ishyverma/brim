@@ -96,7 +96,8 @@ final class Bar: NSView {
         let size = Island.shared.canvas, band = Island.shared.barHeight + Island.shared.margin + 22, top = Prefs.shared.atTop
         fade.frame = CGRect(origin: .zero, size: size)
         edge.frame = CGRect(x: 0, y: top ? size.height - band : 0, width: size.width, height: band)
-        above.frame = CGRect(x: 0, y: top ? 0 : band, width: size.width, height: size.height - band)
+        // A little over each other: where they only met, a thin line showed.
+        above.frame = CGRect(x: 0, y: top ? 0 : band - 1, width: size.width, height: size.height - band + 1)
         let w = 72 / max(size.width, 1), solid = CGColor(gray: 0, alpha: 1)
         edge.locations = [0, NSNumber(value: w * 0.45), NSNumber(value: w), NSNumber(value: 1 - w), NSNumber(value: 1 - w * 0.45), 1]
         let colors = on ? [0, 0.4, 1, 1, 0.4, 0].map { CGColor(gray: 0, alpha: $0) } : [CGColor](repeating: solid, count: 6)
