@@ -1,0 +1,43 @@
+<!doctype html>
+<!-- The twenty posters of the opening. node art/posters.mjs photographs this page into public/wall.webp. -->
+<meta charset="utf-8" />
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800;900&family=JetBrains+Mono:wght@800&display=block" rel="stylesheet" />
+<style>
+  * { margin: 0; box-sizing: border-box; }
+  body { width: 2200px; display: grid; grid-template-columns: repeat(5, 440px); font-family: Figtree; }
+  i { position: relative; display: block; width: 440px; height: 628px; overflow: hidden; font-style: normal; }
+  svg, img { position: absolute; inset: 0; width: 100%; height: 100%; }
+  img { object-fit: cover; }
+  text { font-family: Figtree; font-weight: 900; }
+  b { position: absolute; left: 30px; top: 26px; font-weight: 700; font-size: 25px; letter-spacing: -0.01em; }
+</style>
+<script>
+  const wall = (n) => `../public/walls/${n}.webp`;
+  const [blue, red, ink, cream, lime, orange, lilac, pink, teal, yellow] = ["#1c2ee6", "#ee3a1f", "#0e0c0b", "#f1e8d8", "#c5ee2c", "#ff7b1c", "#b7a4ff", "#ff9ec4", "#006f63", "#ffd021"];
+  const art = (back, on, name, svg) => `<i style="background:${back};color:${on}"><svg viewBox="0 0 440 628">${svg}</svg><b>${name}</b></i>`;
+  const painting = (src, at, name) => `<i style="color:#fff"><img src="${wall(src)}" style="object-position:${at}"><svg viewBox="0 0 440 628"><defs><linearGradient id="g${src}" x2="0" y2="1"><stop stop-color="#000" stop-opacity=".42"/><stop offset=".3" stop-color="#000" stop-opacity="0"/></linearGradient></defs><rect width="440" height="628" fill="url(#g${src})"/></svg><b>${name}</b></i>`;
+  const dots = Array.from({ length: 63 }, (_, n) => { const x = n % 7, y = Math.floor(n / 7), r = 6 + 20 * Math.abs(Math.sin(x * 1.7 + y * 2.3) * Math.cos(y * 0.9 - x * 0.6)); return `<circle cx="${40 + x * 60}" cy="${108 + y * 59}" r="${r}" fill="${ink}"/>`; }).join("");
+  const quarter = (x, y, turn, back, front) => `<g transform="translate(${(x + 0.5) * 146.7} ${(y + 0.5) * 157}) scale(147.2 157.5) rotate(${turn})"><path d="M-.5-.5h1v1h-1z" fill="${back}"/><path d="M-.5-.5h1A1 1 0 0 1-.5.5z" fill="${front}"/></g>`;
+  document.write([
+    art(blue, cream, "Focus", [300, 236, 172, 108, 44].map((r, n) => `<circle cx="300" cy="392" r="${r}" fill="${n % 2 ? blue : cream}"/>`).join("")),
+    art(red, cream, "Streak", `<path d="M250 96c26 120-44 176-102 244C98 398 60 452 60 520c0 96 74 160 170 160s170-66 170-158c0-84-42-138-78-180-10 44-32 72-66 88 20-118 10-240-6-334z" fill="${cream}"/><text x="230" y="596" font-size="190" text-anchor="middle" letter-spacing="-12" fill="${red}">24</text>`),
+    painting("wave", "36% 30%", "Now playing"),
+    art(ink, lime, "Contests", `<rect x="0" y="380" width="146" height="260" fill="${lime}"/><rect x="147" y="250" width="146" height="390" fill="${lime}"/><rect x="294" y="460" width="146" height="180" fill="${lime}"/><circle cx="220" cy="184" r="52" fill="${cream}"/><text x="220" y="430" font-size="140" text-anchor="middle" fill="${ink}">1</text>`),
+    art("#ffb18a", ink, "Weather", `<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#ffcf9e"/><stop offset="1" stop-color="#ff6f61"/></linearGradient></defs><rect width="440" height="628" fill="url(#sky)"/><circle cx="220" cy="360" r="172" fill="${yellow}"/>${[372, 408, 444, 480, 516].map((y, n) => `<rect y="${y}" width="440" height="${8 + n * 4}" fill="#ff8a6a"/>`).join("")}`),
+    art(cream, ink, "GitHub", dots),
+    painting("twilight", "60% 50%", "World clock"),
+    art(lime, ink, "Clipboard", [[-14, 40, "#fff"], [9, 74, ink], [-4, 112, cream]].map(([lean, y, fill], n) => `<g transform="translate(220 ${y + 270}) rotate(${lean})"><rect x="-142" y="-168" width="284" height="350" rx="18" fill="${fill}"/>${n === 2 ? [0, 1, 2, 3].map((k) => `<rect x="-104" y="${-110 + k * 54}" width="${[190, 208, 130, 170][k]}" height="20" rx="10" fill="${ink}"/>`).join("") : ""}</g>`).join("")),
+    art("#1d120d", "#ffc48a", "AI limits", `<g fill="none" stroke-width="54" stroke-linecap="round" transform="rotate(-90 220 360)"><circle cx="220" cy="360" r="172" stroke="#3a271d"/><circle cx="220" cy="360" r="172" stroke="#ffc48a" pathLength="100" stroke-dasharray="66 100"/><circle cx="220" cy="360" r="98" stroke="#3a271d"/><circle cx="220" cy="360" r="98" stroke="${red}" pathLength="100" stroke-dasharray="38 100"/></g>`),
+    painting("fuji", "58% 40%", "Windows"),
+    art(yellow, ink, "Timer", `<circle cx="220" cy="372" r="180" fill="${ink}"/><path d="M220 372V192A180 180 0 0 1 375 462Z" fill="${red}"/><circle cx="220" cy="372" r="22" fill="${yellow}"/>`),
+    art(cream, cream, "", [[0, 0, 0, blue, cream], [1, 0, 90, red, yellow], [2, 0, 180, ink, lilac], [0, 1, 270, yellow, teal], [1, 1, 0, cream, red], [2, 1, 90, lime, blue], [0, 2, 180, pink, ink], [1, 2, 270, teal, cream], [2, 2, 0, orange, yellow], [0, 3, 90, ink, red], [1, 3, 180, blue, pink], [2, 3, 270, cream, teal]].map((q) => quarter(...q)).join("")),
+    art(teal, lime, "Battery", `<rect x="96" y="150" width="248" height="430" rx="52" fill="none" stroke="${lime}" stroke-width="22"/><rect x="176" y="112" width="88" height="34" rx="12" fill="${lime}"/><rect x="124" y="232" width="192" height="320" rx="30" fill="${lime}"/>`),
+    painting("blossom", "45% 50%", "Your day"),
+    art(ink, lime, "", `<text transform="translate(356 600) rotate(-90)" font-size="238" letter-spacing="-24" fill="${lime}" style="font-family:'JetBrains Mono';font-weight:800">:3000</text>`),
+    art(lilac, ink, "Headphones", `<path d="M76 440V350a144 144 0 0 1 288 0v90" fill="none" stroke="${ink}" stroke-width="40"/><rect x="46" y="396" width="104" height="164" rx="44" fill="${ink}"/><rect x="290" y="396" width="104" height="164" rx="44" fill="${ink}"/>`),
+    painting("sierra", "50% 50%", "Screen time"),
+    art(pink, ink, "Notes", `<path d="M58 210C160 120 250 150 190 236S70 380 190 356s210-150 176-60-250 160-190 214 120-60 206-50" fill="none" stroke="${ink}" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>`),
+    art(orange, ink, "Memory", [70, 220, 150, 330, 260, 400, 300, 440].map((h, n) => `<rect x="${n * 55}" y="${628 - h}" width="56" height="${h}" fill="${n % 2 ? ink : cream}"/>`).join("")),
+    art(cream, blue, "Next event", `<text x="214" y="640" font-size="720" text-anchor="middle" fill="${blue}">8</text>`),
+  ].join(""));
+</script>
