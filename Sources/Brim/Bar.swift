@@ -123,7 +123,7 @@ final class Bar: NSView {
     /// Builds panels in the quiet after launch, one at a time, so none is made while someone waits for it.
     func warm() {
         Task {
-            for f in [Face.tab(.today), .search, .tab(.controls), .switcher, .tab(.wifi), .tab(.music), .tab(.focus), .tab(.notes), .tab(.bluetooth), .tab(.ai), .tab(.github), .tab(.screen), .tab(.settings), .tab(.shelf), .tab(.tasks), .tab(.vitals), .tab(.world), .tab(.ports), .tab(.colours), .notice] {
+            for f in [Face.tab(.today), .search, .tab(.controls), .switcher, .tab(.wifi), .tab(.music), .tab(.focus), .tab(.notes), .tab(.bluetooth), .tab(.ai), .tab(.github), .tab(.leetcode), .tab(.contests), .tab(.screen), .tab(.settings), .tab(.shelf), .tab(.tasks), .tab(.vitals), .tab(.world), .tab(.ports), .tab(.colours), .notice] {
                 try? await Task.sleep(for: .milliseconds(120))
                 let v = face(f)
                 if v.superview == nil { card.park(v) }
@@ -608,6 +608,8 @@ final class FaceView: NSView {
         case .tab(.controls): AnyView(ControlsView())
         case .tab(.vitals): AnyView(VitalsView())
         case .tab(.github): AnyView(GitHubView())
+        case .tab(.leetcode): AnyView(LeetCodeView())
+        case .tab(.contests): AnyView(ContestsView())
         case .tab(.world): AnyView(WorldView())
         case .tab(.ai): AnyView(AIView())
         case .tab(.screen): AnyView(ScreenTimeView())

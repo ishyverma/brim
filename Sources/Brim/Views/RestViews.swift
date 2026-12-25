@@ -30,6 +30,8 @@ struct RestView: View {
             case .status: StatusRest()
             case .ai: AIRest()
             case .github: GitHubRest()
+            case .leetcode: LeetCodeRest()
+            case .contests: ContestsRest()
             case .screen: ScreenRest()
             case .ports: PortsRest()
             case .picker: PickerRest()

@@ -40,6 +40,9 @@ typealias Local = SwiftUI.State
     var atTop: Bool { didSet { save(atTop, forKey: "atTop") } }
     var badges: Bool { didSet { save(badges, forKey: "badges") } }
     var github: String { didSet { save(github, forKey: "github") } }
+    var leetcode: String { didSet { save(leetcode, forKey: "leetcode") } }
+    /// A word from the pill shortly before a contest.
+    var contestReminders: Bool { didSet { save(contestReminders, forKey: "contestReminders") } }
     /// Remembering what is copied. Off until someone turns it on.
     var clips: Bool { didSet { save(clips, forKey: "clips"); Clips.shared.start() } }
     /// ⌃⌥ and the arrows move windows.
@@ -49,7 +52,7 @@ typealias Local = SwiftUI.State
     static let defaultRow: [Widget] = [.ai, .status, .music, .pill, .apps, .focus, .notes, .devices, .github]
 
     private init() {
-        d.register(defaults: ["replacesDock": true, "replacesMenuBar": true, "magnifies": true, "badges": true, "windowKeys": Arrange.rival == nil])
+        d.register(defaults: ["replacesDock": true, "replacesMenuBar": true, "magnifies": true, "badges": true, "contestReminders": true, "windowKeys": Arrange.rival == nil])
         welcomed = d.bool(forKey: "welcomedToBar")
         personalFolders = d.bool(forKey: "personalFolders")
         city = d.string(forKey: "city") ?? ""
@@ -67,6 +70,8 @@ typealias Local = SwiftUI.State
         atTop = Demo.isOn ? Demo.arguments.contains("--top") : d.bool(forKey: "atTop")
         badges = d.bool(forKey: "badges")
         github = Demo.isOn ? "alex" : d.string(forKey: "github") ?? ""
+        leetcode = Demo.isOn ? "alex" : d.string(forKey: "leetcode") ?? ""
+        contestReminders = Demo.isOn || d.bool(forKey: "contestReminders")
         clips = Demo.isOn || d.bool(forKey: "clips")
         windowKeys = d.bool(forKey: "windowKeys")
         zones = d.stringArray(forKey: "zones") ?? ["Europe/London", "America/New_York", "Asia/Tokyo"]

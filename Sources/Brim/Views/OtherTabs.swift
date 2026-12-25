@@ -243,6 +243,7 @@ struct SettingsView: View {
     @Local private var login = SMAppService.mainApp.status == .enabled
     @Local private var city = Prefs.shared.city
     @Local private var github = Prefs.shared.github
+    @Local private var leetcode = Prefs.shared.leetcode
 
     var body: some View {
         VStack(spacing: 12) {
@@ -302,6 +303,7 @@ struct SettingsView: View {
                     section("What it knows") {
                         rows {
                             row("GitHub name") { entry($github, "Your name there") { prefs.github = github.trimmingCharacters(in: .whitespaces); GitHub.shared.refresh(force: true) } }
+                            row("LeetCode name") { entry($leetcode, "Your name there") { prefs.leetcode = leetcode.trimmingCharacters(in: .whitespaces); LeetCode.shared.refresh(force: true) } }.onChange(of: prefs.leetcode) { leetcode = prefs.leetcode }
                             row("Town for the weather") {
                                 HStack(spacing: 6) {
                                     Button { Locator.shared.find() } label: { Image(systemName: Locator.shared.looking ? "location.fill" : "location").font(.system(size: 12, weight: .semibold)).foregroundStyle(theme.accent).frame(width: 28, height: 28).background(.white.opacity(0.08), in: .circle) }.buttonStyle(Press()).help("Use where I am").accessibilityLabel("Use where I am")

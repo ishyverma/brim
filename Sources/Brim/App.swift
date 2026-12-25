@@ -1,4 +1,5 @@
 import AppKit
+import BrimCore
 import SwiftUI
 
 @main enum Main {
@@ -41,6 +42,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Crown.shared.start()
         Music.shared.start()
         GitHub.shared.refresh()
+        if Prefs.shared.row.contains(.leetcode) { LeetCode.shared.refresh() }
+        if Prefs.shared.row.contains(.contests) { Contests.shared.refresh() }
         AIUsage.shared.refresh()
         ScreenTime.shared.start()
         Ports.shared.start()
@@ -164,7 +167,8 @@ enum Demo {
         Weather.shared.demo(); Agenda.shared.demo(); Todos.shared.demo(); Shelf.shared.demo()
         AIUsage.shared.demo(); ScreenTime.shared.demo(); Ports.shared.demo(); Swatches.shared.demo(); Clips.shared.demo()
         WiFi.shared.demo(); Devices.shared.demo(); Outputs.shared.demo(); Music.shared.demo(); Notes.shared.demo(); Focus.shared.demo()
-        if !arguments.contains("--no-github") { GitHub.shared.demo() }
+        if !arguments.contains("--no-github") { GitHub.shared.demo(); LeetCode.shared.demo() }
+        Contests.shared.demo()
         let island = Island.shared
         if arguments.contains("--timer") || surface == "timer" { Countdown.shared.start(seconds: 754, label: "Tea") }
         let query = value("--query") ?? "18% of 240"
@@ -232,6 +236,11 @@ enum Demo {
                 // `tap --at 1170,1200`: clicks along the strip, and what opens.
                 // With `--out folder`, Brim's own strip is photographed after each click, and nothing of what is behind it.
                 await Hands.run(surface == "sweep" ? nil : (value("--at") ?? "").split(separator: ",").compactMap { Double($0) }, out: value("--out"))
+                fflush(stdout); NSApp.terminate(nil)
+            case "leetcode-of":
+                // `--name someone`: what a public page says, and what is made of it.
+                let (p, d, went) = await LeetCode.fetch(value("--name") ?? ""), t = Coding.day(.now)
+                print(went, "| days", p?.days.count ?? 0, "| streak", Coding.streak(p?.days ?? [:], today: t), "| longest", Coding.longest(p?.days ?? [:]), "| solved", p?.solved ?? 0, "| today", p?.days[t] ?? 0, "|", d.map { "\($0.date) \($0.number). \($0.title), \($0.difficulty)" } ?? "no daily")
                 fflush(stdout); NSApp.terminate(nil)
             case "extras":
                 // What can be read of the menus behind other apps' icons, without opening them.

@@ -4,7 +4,7 @@ import SwiftUI
 
 /// What can sit on the bar.
 enum Widget: String, CaseIterable, Identifiable {
-    case pill, apps, status, ai, github, screen, ports, picker, memory, processor, network, world, next, music, focus, notes, devices
+    case pill, apps, status, ai, github, screen, ports, picker, memory, processor, network, world, next, music, focus, notes, devices, leetcode, contests
     var id: String { rawValue }
     var name: String {
         switch self {
@@ -12,6 +12,7 @@ enum Widget: String, CaseIterable, Identifiable {
         case .network: "Network"; case .github: "GitHub"; case .world: "World clock"; case .next: "Next event"
         case .ai: "AI limits"; case .screen: "Screen time"; case .ports: "Localhost"; case .picker: "Colour picker"
         case .music: "Now playing"; case .focus: "Focus"; case .notes: "Notes"; case .devices: "Devices"
+        case .leetcode: "LeetCode"; case .contests: "Contests"
         }
     }
     var symbol: String {
@@ -20,6 +21,7 @@ enum Widget: String, CaseIterable, Identifiable {
         case .network: "arrow.up.arrow.down"; case .github: "square.grid.4x3.fill"; case .world: "globe.europe.africa.fill"; case .next: "calendar"
         case .ai: "sparkle"; case .screen: "hourglass"; case .ports: "network"; case .picker: "eyedropper.halffull"
         case .music: "music.note"; case .focus: "moon.fill"; case .notes: "note.text"; case .devices: "headphones"
+        case .leetcode: "flame.fill"; case .contests: "trophy.fill"
         }
     }
     /// What it unfolds into.
@@ -28,12 +30,13 @@ enum Widget: String, CaseIterable, Identifiable {
         case .pill, .next: .today; case .apps: nil; case .status: .controls; case .memory, .processor, .network: .vitals
         case .github: .github; case .world: .world; case .ai: .ai; case .screen: .screen; case .ports: .ports; case .picker: .colours
         case .music: .music; case .focus: .focus; case .notes: .notes; case .devices: .bluetooth
+        case .leetcode: .leetcode; case .contests: .contests
         }
     }
 }
 
 enum Tab: String, CaseIterable, Identifiable {
-    case today, tasks, shelf, settings, controls, vitals, github, world, ai, screen, ports, colours, music, focus, notes, wifi, bluetooth, sound, battery
+    case today, tasks, shelf, settings, controls, vitals, github, world, ai, screen, ports, colours, music, focus, notes, leetcode, contests, wifi, bluetooth, sound, battery
     var id: String { rawValue }
     /// The day and the pages behind it. They open in the right-hand corner; the others hang from the island they belong to.
     /// Reached from the controls.
@@ -45,12 +48,13 @@ enum Tab: String, CaseIterable, Identifiable {
         case .settings: "gearshape.fill"; case .github: "square.grid.4x3.fill"; case .world: "globe.europe.africa.fill"
         case .ai: "sparkle"; case .screen: "hourglass"; case .ports: "network"; case .colours: "eyedropper.halffull"
         case .music: "music.note"; case .focus: "moon.fill"; case .notes: "note.text"; case .wifi: "wifi"; case .bluetooth: "headphones"; case .sound: "speaker.wave.2.fill"; case .battery: "battery.75percent"
+        case .leetcode: "flame.fill"; case .contests: "trophy.fill"
         }
     }
     var name: String {
         switch self {
         case .vitals: "This Mac"; case .tasks: "To do"; case .github: "GitHub"; case .world: "World clock"; case .ai: "AI limits"; case .screen: "Screen time"
-        case .ports: "Localhost"; case .colours: "Colours"; case .music: "Now playing"; case .wifi: "Wi-Fi networks"; case .bluetooth: "Bluetooth devices"; case .sound: "Sound output"; default: rawValue.capitalized
+        case .ports: "Localhost"; case .colours: "Colours"; case .music: "Now playing"; case .wifi: "Wi-Fi networks"; case .bluetooth: "Bluetooth devices"; case .sound: "Sound output"; case .leetcode: "LeetCode"; default: rawValue.capitalized
         }
     }
     var size: CGSize {
@@ -69,6 +73,8 @@ enum Tab: String, CaseIterable, Identifiable {
         case .battery: CGSize(width: 340, height: 324)
         case .vitals: CGSize(width: 520, height: 234)
         case .github: CGSize(width: 648, height: 204)
+        case .leetcode: CGSize(width: 648, height: 254)
+        case .contests: CGSize(width: 372, height: 372)
         case .world: CGSize(width: 332, height: 352)
         case .ai: CGSize(width: 416, height: 424)
         case .screen: CGSize(width: 364, height: 412)
@@ -301,6 +307,8 @@ enum Face: Hashable { case tab(Tab), notice, search, switcher, drop, welcome }
         case .controls: System.shared.refresh(); Devices.shared.refresh(after: 20)
         case .settings: Switcher.shared.checkPermissions()
         case .github: GitHub.shared.refresh()
+        case .leetcode: LeetCode.shared.refresh()
+        case .contests: Contests.shared.refresh(opened: true)
         case .ai: AIUsage.shared.refresh()
         case .ports: Ports.shared.refresh()
         case .today: Weather.shared.refresh(); GitHub.shared.refresh()
@@ -395,6 +403,8 @@ enum Face: Hashable { case tab(Tab), notice, search, switcher, drop, welcome }
     private func lookAhead() {
         System.shared.refresh()
         if Prefs.shared.row.contains(.github) { GitHub.shared.refresh() }
+        if Prefs.shared.row.contains(.leetcode) { LeetCode.shared.refresh() }
+        if Prefs.shared.row.contains(.contests) { Contests.shared.refresh() }
         if Prefs.shared.row.contains(.ai) { AIUsage.shared.refresh() }
         Weather.shared.refresh()
         guard let e = Agenda.shared.next else { return }
