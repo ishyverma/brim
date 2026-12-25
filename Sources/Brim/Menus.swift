@@ -8,7 +8,9 @@ nonisolated final class MenuRef: @unchecked Sendable {
     let element: AXUIElement?
     /// For pictures: what would be under it.
     let sample: [MenuEntry]
-    init(_ e: AXUIElement?, sample: [MenuEntry] = []) { element = e; self.sample = sample }
+    /// Brim's own lines do their work here.
+    let run: (@MainActor () -> Void)?
+    init(_ e: AXUIElement?, sample: [MenuEntry] = [], run: (@MainActor () -> Void)? = nil) { element = e; self.sample = sample; self.run = run }
 }
 nonisolated struct MenuEntry: Sendable {
     var title = "", keys = "", mark = ""
@@ -163,7 +165,7 @@ nonisolated enum MenuReader {
         titles.indices.dropFirst().flatMap { n in (known[n] ?? []).filter { !$0.isLine && !$0.hasMore && $0.isEnabled }.map { (titles[n], $0) } }
     }
 
-    func press(_ r: MenuRef) { guard !Demo.isOn else { return }; Task { await Self.press(r) } }
+    func press(_ r: MenuRef) { guard !Demo.isOn else { return }; if let run = r.run { return run() }; Task { await Self.press(r) } }
     @concurrent private static func titles(_ pid: pid_t) async -> [MenuTitle] { MenuReader.titles(pid) }
     @concurrent private static func entries(_ r: MenuRef) async -> [MenuEntry] { MenuReader.entries(r) }
     @concurrent static func place(_ r: MenuRef) async -> CGRect? { MenuReader.place(r) }

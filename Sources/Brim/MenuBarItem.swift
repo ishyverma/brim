@@ -16,8 +16,11 @@ final class MenuBarItem: NSObject, NSMenuDelegate {
         item = i
     }
 
-    /// The same menu, from the strip that has taken the menu bar's place.
-    func pop(at p: CGPoint, in v: NSView) { let m = NSMenu(); menuNeedsUpdate(m); m.popUp(positioning: nil, at: p, in: v) }
+    /// The same menu for the strip, which draws it like all the others.
+    var lines: [MenuEntry] {
+        let m = NSMenu(); menuNeedsUpdate(m)
+        return m.items.enumerated().map { n, i in i.isSeparatorItem ? MenuEntry(isLine: true) : MenuEntry(title: i.title, ref: MenuRef(nil) { m.performActionForItem(at: n) }) }
+    }
 
     /// Filled when it opens, so it always says how things are now.
     func menuNeedsUpdate(_ m: NSMenu) {
