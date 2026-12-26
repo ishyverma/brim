@@ -261,21 +261,21 @@
   }
 }
 
-/* The three islands of the sign draw together, and part. */
-.mark {
-  transform-box: fill-box;
-  transform-origin: center;
-  transition: transform 280ms var(--ease-open);
+/* The sign blinks, once, when one comes near. */
+@keyframes blink {
+  45%,
+  60% {
+    transform: none;
+  }
 }
-@media (hover: hover) and (pointer: fine) {
-  .group:hover .mark:first-child {
-    transform: translateX(2.5px) scale(0.86);
-  }
-  .group:hover .mark:nth-child(2) {
-    transform: scaleX(1.24);
-  }
-  .group:hover .mark:last-child {
-    transform: translateX(-2.5px) scale(0.86);
+.lid {
+  transform: scaleY(0);
+  transform-box: fill-box;
+  transform-origin: top;
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .group:hover .lid {
+    animation: blink 260ms var(--ease-in-out);
   }
 }
 

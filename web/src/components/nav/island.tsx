@@ -12,6 +12,7 @@ import {
   useState,
 } from "react";
 
+import { Mark } from "@/components/shared/mark";
 import { useSection } from "@/lib/use-section";
 import { cn } from "@/lib/utils";
 
@@ -27,15 +28,6 @@ const entries = [
 
 const clock = () => performance.now();
 
-function Sign() {
-  return (
-    <svg viewBox="0 0 26 10" aria-hidden="true" className="h-2.5 w-6.5 overflow-visible fill-lamp">
-      <circle cx="3" cy="5" r="2.6" className="mark" />
-      <rect x="8" y="0.5" width="10" height="9" rx="4.5" className="mark" />
-      <circle cx="23" cy="5" r="2.6" className="mark" />
-    </svg>
-  );
-}
 function Word({ name, menu, open }: { name: string; menu: boolean; open: boolean }) {
   return (
     <>
@@ -251,7 +243,7 @@ export function Island({ does, why }: IslandProps) {
 
         <div className="group/row relative flex h-12 items-center p-1.5 text-white">
           <a href="#top" onPointerEnter={() => soon(120, () => hide())} className={cn(brand, "group press")}>
-            <Sign />
+            <Mark className="h-4.5 fill-lamp" />
             Brim
           </a>
           <nav aria-label="Main" className="hidden md:block">
@@ -296,7 +288,7 @@ export function Island({ does, why }: IslandProps) {
             className="pointer-events-none absolute inset-0 flex items-center bg-[#544740] p-1.5 text-lamp opacity-0 transition-[clip-path,opacity,background-color] duration-220 ease-close group-has-[.word:active]/row:bg-[#66594f] data-[on=yes]:opacity-100 max-md:hidden"
           >
             <span className={cn(brand, "invisible")}>
-              <Sign />
+              <Mark className="h-4.5 fill-lamp" />
               Brim
             </span>
             {entries.map((entry, at) => (

@@ -2,6 +2,7 @@
 
 import { useRef } from "react";
 
+import { Mark } from "@/components/shared/mark";
 import { useNear } from "@/lib/use-near";
 
 const lists = [
@@ -47,11 +48,7 @@ export function Sheet() {
               href="#top"
               className="group inline-flex press items-center gap-3 rounded-lg text-2xl font-bold tracking-tight"
             >
-              <svg viewBox="0 0 26 10" aria-hidden="true" className="h-3.5 w-9 overflow-visible fill-bark">
-                <circle cx="3" cy="5" r="2.6" className="mark" />
-                <rect x="8" y="0.5" width="10" height="9" rx="4.5" className="mark" />
-                <circle cx="23" cy="5" r="2.6" className="mark" />
-              </svg>
+              <Mark className="h-6.5 fill-bark" />
               Brim
             </a>
             <p className="mt-3 max-w-[32ch] text-ink/75">
