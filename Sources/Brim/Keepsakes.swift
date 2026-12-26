@@ -20,7 +20,7 @@ import SwiftUI
     @ObservationIgnored private var input: FileHandle?
     @ObservationIgnored private var failures = 0
 
-    func position(_ d: Date = .now) -> Double { min(song?.duration ?? 0, max(0, elapsed + (isPlaying ? d.timeIntervalSince(at) : 0))) }
+    func position(_ d: Date = .now) -> Double { min(song?.duration ?? 0, max(0, elapsed + (isPlaying ? d.timeIntervalSince(at) / Demo.slow : 0))) }
 
     func start() {
         guard !Demo.isOn, process == nil, let lib = Bundle.main.url(forResource: "nowplaying", withExtension: "dylib") else { return }

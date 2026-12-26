@@ -44,7 +44,7 @@ struct Dancing: NSViewRepresentable {
                     b.transform = CATransform3DMakeScale(1, 0.28, 1)
                     guard on else { continue }
                     let a = CAKeyframeAnimation(keyPath: "transform.scale.y"), steps: [[CGFloat]] = [[0.35, 0.9, 0.5, 1, 0.4, 0.75, 0.35], [0.8, 0.4, 1, 0.55, 0.9, 0.35, 0.8], [0.5, 0.75, 0.35, 0.85, 0.6, 1, 0.5]]
-                    a.values = steps[n]; a.duration = 1.7 + 0.22 * Double(n); a.repeatCount = .infinity; a.calculationMode = .cubic
+                    a.values = steps[n]; a.duration = (1.7 + 0.22 * Double(n)) * Demo.slow; a.repeatCount = .infinity; a.calculationMode = .cubic
                     a.preferredFrameRateRange = CAFrameRateRange(minimum: 8, maximum: 20, preferred: 15)
                     b.add(a, forKey: "dance")
                 }

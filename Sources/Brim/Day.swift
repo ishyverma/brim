@@ -119,7 +119,7 @@ struct Todo: Codable, Identifiable, Equatable {
         }
         wait()
     }
-    func left(at date: Date = .now) -> Double { run.map { $0.pausedWith ?? max(0, $0.ends.timeIntervalSince(date)) } ?? 0 }
+    func left(at date: Date = .now) -> Double { run.map { $0.pausedWith ?? max(0, $0.total - ($0.total - $0.ends.timeIntervalSince(date)) / Demo.slow) } ?? 0 }
     func togglePause() {
         guard var r = run else { return }
         if let p = r.pausedWith { r.ends = .now.addingTimeInterval(p); r.pausedWith = nil } else { r.pausedWith = left() }

@@ -162,7 +162,7 @@ struct CountdownText: View {
     var body: some View {
         // Paused or out of sight, there is nothing to redraw.
         if countdown.run?.pausedWith != nil || !live { label(.now).opacity(0.5) } else {
-            TimelineView(.periodic(from: countdown.run?.ends ?? .now, by: 1)) { label($0.date) }
+            TimelineView(.periodic(from: countdown.run?.ends ?? .now, by: Demo.slow)) { label($0.date) }
         }
     }
     private func label(_ d: Date) -> some View {
