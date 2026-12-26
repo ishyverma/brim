@@ -34,11 +34,19 @@ final class MenuBarItem: NSObject, NSMenuDelegate {
         m.addItem(Menu.item("Stop Brim", "power") { NSApp.terminate(nil) })
     }
 
-    /// The bar in small: a pill between two islands. macOS colours it for a light or a dark menu bar.
+    /// Brim in small, looking over the edge. macOS colours it for a light or a dark menu bar.
     static let sign: NSImage = {
         let i = NSImage(size: CGSize(width: 20, height: 18), flipped: false) { _ in
             NSColor.black.setFill()
-            for r in [CGRect(x: 1, y: 7, width: 4, height: 4), CGRect(x: 6.5, y: 5.75, width: 7, height: 6.5), CGRect(x: 15, y: 7, width: 4, height: 4)] { NSBezierPath(roundedRect: r, xRadius: r.height / 2, yRadius: r.height / 2).fill() }
+            let p = NSBezierPath()
+            p.move(to: CGPoint(x: 3.5, y: 6)); p.line(to: CGPoint(x: 3.5, y: 9))
+            p.curve(to: CGPoint(x: 10, y: 15.5), controlPoint1: CGPoint(x: 3.5, y: 13.2), controlPoint2: CGPoint(x: 5.8, y: 15.5))
+            p.curve(to: CGPoint(x: 16.5, y: 9), controlPoint1: CGPoint(x: 14.2, y: 15.5), controlPoint2: CGPoint(x: 16.5, y: 13.2))
+            p.line(to: CGPoint(x: 16.5, y: 6)); p.close()
+            for x in [7.0, 11.0] { p.append(NSBezierPath(ovalIn: CGRect(x: x, y: 8.2, width: 2, height: 3.4))) }
+            p.windingRule = .evenOdd
+            p.fill()
+            NSBezierPath(roundedRect: CGRect(x: 1, y: 3, width: 18, height: 2), xRadius: 1, yRadius: 1).fill()
             return true
         }
         i.isTemplate = true

@@ -78,7 +78,7 @@ server, and `join` enters the call that is about to start.
 
 ## Your Dock
 
-**Stop Brim**, under the three dots at the top right, quits it and brings the Dock back.
+**Stop Brim**, under the small face at the top right, quits it and brings the Dock back.
 
 macOS lets no app take the Dock away, so it stays, small and wholly behind the apps on the bar, with only the open apps on it and
 its hopping icons off. It would still notice the pointer through the bar and name its apps, so Brim keeps the pointer from it
