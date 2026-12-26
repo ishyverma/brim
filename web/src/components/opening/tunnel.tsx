@@ -3,7 +3,6 @@
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 
 import { Morph } from "@/components/shared/morph";
-import { part, type Progress } from "@/lib/progress";
 import { useReduced } from "@/lib/use-media";
 
 import type { engine } from "./engine";
@@ -16,7 +15,7 @@ type Engine = ReturnType<typeof engine>;
  * through one after another, in the order they hang, and it says the one thing worth knowing about the one it holds. The wall
  * can be dragged and thrown.
  */
-export function Tunnel({ awake, progress }: { awake: boolean; progress: Progress }) {
+export function Tunnel({ awake }: { awake: boolean }) {
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const island = useRef<HTMLDivElement>(null);
@@ -37,8 +36,6 @@ export function Tunnel({ awake, progress }: { awake: boolean; progress: Progress
         island: island.current,
         pane: pane.current,
         still: reduced,
-        // Every poster goes back into the island before that itself sets off.
-        folded: () => part(progress.value, 0.008, 0.062),
         turned: (at) => setNow(Math.round(at) % things.length),
       });
     });
@@ -46,10 +43,9 @@ export function Tunnel({ awake, progress }: { awake: boolean; progress: Progress
       gone = true;
       run.current?.end();
     };
-  }, [progress, reduced]);
+  }, [reduced]);
 
   useEffect(() => run.current?.attend(awake), [awake]);
-  useEffect(() => progress.watch(() => run.current?.wake()), [progress]);
 
   /** Says once that it can be turned, beside the pointer. Whoever has done it needs no telling. */
   const tell = (event: PointerEvent, seen: boolean) => {
@@ -62,9 +58,6 @@ export function Tunnel({ awake, progress }: { awake: boolean; progress: Progress
   return (
     <div
       ref={stage}
-      data-wall=""
-      data-apart=""
-      data-calm=""
       aria-hidden="true"
       className="relative cursor-grab touch-pan-y select-none active:cursor-grabbing"
       onPointerDown={(event) => {

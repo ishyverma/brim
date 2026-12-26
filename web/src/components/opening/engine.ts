@@ -15,8 +15,6 @@ type Options = {
   island: HTMLElement;
   pane: HTMLElement;
   still: boolean;
-  /** How much of it is gathered into the island by the page: 0 none, 1 all. */
-  folded: () => number;
   /** Which poster is in the island, with what lies between two of them. */
   turned: (at: number) => void;
 };
@@ -25,7 +23,7 @@ type Options = {
  * Turns the wall and draws it. One spring moves everything: a step to the next poster, a throw, and the way back to rest.
  * It draws only while something moves.
  */
-export function engine({ stage, canvas, island, pane, still, folded, turned }: Options) {
+export function engine({ stage, canvas, island, pane, still, turned }: Options) {
   const gl = canvas.getContext("webgl2", { alpha: true, antialias: false, depth: false });
   /** Laid out by CSS, and only measured here, so that both always agree. The page may be moving it, so no rectangles. */
   const stand = (): Island => {
@@ -153,7 +151,7 @@ export function engine({ stage, canvas, island, pane, still, folded, turned }: O
       gl.uniform2f(u.window, shape.island.window.width, shape.island.window.height);
       gl.uniform1f(u.turn, turn);
       gl.uniform1f(u.speed, still ? 0 : speed);
-      gl.uniform1f(u.fold, Math.max(shut, folded()));
+      gl.uniform1f(u.fold, shut);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
     island.dataset.hung = "";

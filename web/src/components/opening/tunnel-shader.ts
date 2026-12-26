@@ -104,7 +104,7 @@ void main() {
     }
     color = sum / all;
   }
-  // The shadow they leave on the sand.
+  // The shadow they leave on the page.
   if (v > 1.0) {
     float in_gap = smoothstep(0.38, 0.47, abs(s - floor(s + 0.5)));
     color = vec4(0.0, 0.0, 0.0, 0.2 * exp(-(v - 1.0) * 34.0) * (1.0 - in_gap));
