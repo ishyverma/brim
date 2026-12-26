@@ -176,6 +176,7 @@ enum Demo {
             if surface == "search" || surface == "tour" { await Search.shared.prepareForDemo() }
             try? await Task.sleep(for: .seconds(1))
             switch surface {
+            case "stage": await Film.run()
             case "search":
                 island.toggleSearch()
                 for n in 1...query.count { try? await Task.sleep(for: .milliseconds(120)); Search.shared.query = String(query.prefix(n)) }
