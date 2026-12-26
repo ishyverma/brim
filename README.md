@@ -114,8 +114,6 @@ Needs only Apple's command line tools.
 The app is signed without a certificate, under its own name, so its permissions survive a rebuild. The price is that another
 unsigned program could claim the same name. Set `BRIM_IDENTITY` to a signing identity to close that gap.
 
-The typeface is Figtree, under the SIL Open Font License (`Support/Figtree-OFL.txt`).
-
 ## What it asks macOS for in private ways
 
 Hiding the menu bar, fixing the bar to the screen while desktops slide past, the clear glass, and what is playing all use calls Apple does not document. macOS tells only its own
@@ -134,3 +132,7 @@ coming contests from LeetCode and Codeforces. File names stay in memory on this 
     dist/Brim.app/Contents/MacOS/Brim --demo tour      # times each move
 
 Add `--top`, `--size large` or `--row memory,pill,apps`. Demos never touch the Dock or your settings.
+
+## Licence
+
+Brim is under the MIT License (`LICENSE`). Its typeface is Figtree, under the SIL Open Font License (`Support/Figtree-OFL.txt`).
