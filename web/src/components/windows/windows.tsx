@@ -1,7 +1,6 @@
+import { Drift } from "@/components/film/drift";
 import { Heading } from "@/components/shared/heading";
 import { Signs } from "@/components/shared/signs";
-
-import { Switcher } from "./switcher";
 
 const keys = [
   { keys: ["⌥", "Tab"], what: "Every window, as a card" },
@@ -12,14 +11,14 @@ const keys = [
 
 export function Windows() {
   return (
-    <section id="windows" data-sand="#c9cfd0" className="py-28 md:py-40">
-      <div className="wrap grid gap-12 lg:grid-cols-[1fr_1.35fr] lg:items-center lg:gap-16">
+    <section id="windows" data-ground="#c9cfd0" className="py-32 md:py-48">
+      <div className="wrap grid gap-14 lg:grid-cols-[1fr_1.45fr] lg:items-center lg:gap-16">
         <div className="min-w-0">
           <Heading title="Two letters, and you’re there.">
             Hold <Signs>⌥</Signs> and press Tab. Every window is a card, and a letter or two of its name finds
             it.
           </Heading>
-          <dl data-calm="" className="mt-10 grid gap-4">
+          <dl className="mt-10 grid gap-4">
             {keys.map((entry) => (
               <div key={entry.what} className="flex items-center gap-4">
                 <dt className="flex w-36 shrink-0 gap-1.5">
@@ -37,7 +36,7 @@ export function Windows() {
             ))}
           </dl>
         </div>
-        <Switcher />
+        <Drift film="windows" />
       </div>
     </section>
   );
