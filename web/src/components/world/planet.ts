@@ -1,3 +1,5 @@
+import { release } from "@/lib/shaders";
+
 import { LAND, LAND_HEIGHT, LAND_WIDTH } from "./land";
 
 const vertex = `#version 300 es
@@ -126,6 +128,6 @@ export function planet(canvas: HTMLCanvasElement, places: readonly Place[]) {
       gl.uniform1i(chosenAt, chosen);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
-    end: () => gl.getExtension("WEBGL_lose_context")?.loseContext(),
+    end: () => release(gl),
   };
 }

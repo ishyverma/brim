@@ -17,3 +17,8 @@ export async function prepare(gl: WebGL2RenderingContext, vertex: string, fragme
     await new Promise((done) => setTimeout(done, 12));
   return gl.getProgramParameter(made, gl.LINK_STATUS) ? made : null;
 }
+
+/** Gives the drawing back, once its canvas has left the page. While it is there somebody may start again on it. */
+export function release(gl: WebGL2RenderingContext) {
+  if (!(gl.canvas as HTMLCanvasElement).isConnected) gl.getExtension("WEBGL_lose_context")?.loseContext();
+}
