@@ -86,8 +86,8 @@ import SwiftUI
         NSWorkspace.shared.openApplication(at: u, configuration: .init()); Island.shared.close()
     }
     func demo() {
-        song = Song(title: "Clair de lune", artist: "Claude Debussy", app: "com.apple.Music", duration: 312); isPlaying = true; elapsed = 97; at = .now
-        art = Demo.wallpaper.flatMap { NSImage(contentsOf: $0) }.map(Self.small)
+        song = Song(title: "La mer", artist: "Claude Debussy", app: "com.apple.Music", duration: 541); isPlaying = true; elapsed = 205; at = .now
+        art = (Demo.value("--cover").map { URL(fileURLWithPath: $0) } ?? Demo.wallpaper).flatMap { NSImage(contentsOf: $0) }.map(Self.small)
     }
 }
 
