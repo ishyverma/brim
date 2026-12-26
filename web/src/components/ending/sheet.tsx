@@ -26,16 +26,13 @@ const lists = [
   },
 ] as const;
 
-/** Where everything is, on a sheet of paper taped down at the edge of the garden. */
+/** Where everything is, on a sheet of paper taped down at the end of the page. */
 export function Sheet() {
   const place = useRef<HTMLDivElement>(null);
   const laid = useNear(place, "0px 0px -12% 0px");
   return (
     <div ref={place} data-laid={laid ? "yes" : "no"} className="wrap pb-10 text-ink">
-      <div
-        data-stone=""
-        className="sheet relative rounded-[6px] bg-[#f6eee1] px-7 pt-12 pb-7 md:px-12 md:pt-14"
-      >
+      <div className="sheet relative rounded-[6px] bg-[#f6eee1] px-7 pt-12 pb-7 md:px-12 md:pt-14">
         <span
           aria-hidden="true"
           className="washi absolute -top-3.5 -left-6 h-8 w-32 [--lean:-24deg] max-md:-left-5 max-md:w-24"

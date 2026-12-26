@@ -9,20 +9,17 @@ const search = [
 
 export function Speed() {
   return (
-    <section id="speed" data-sand="#b7a59d" className="py-28 md:py-40">
+    <section id="speed" data-ground="#b7a59d" className="py-28 md:py-40">
       <div className="wrap">
         <Heading title="Smooth, even when it’s stuck.">
           Brim says where an island is going, and macOS draws the way there. Your browser can do that too.
           Freeze this page and watch which island keeps moving.
         </Heading>
         <div className="mt-14 grid gap-14 md:mt-20 md:grid-cols-[1.25fr_1fr] md:gap-20">
-          <div data-stone="" className="stone min-w-0 self-start rounded-[32px] p-6 md:p-9">
+          <div className="stone min-w-0 self-start rounded-[32px] p-6 md:p-9">
             <Freeze />
           </div>
-          <div
-            data-stone=""
-            className="stone flex min-w-0 flex-col rounded-[32px] p-6 md:mt-24 md:-mb-10 md:p-9"
-          >
+          <div className="stone flex min-w-0 flex-col rounded-[32px] p-6 md:mt-24 md:-mb-10 md:p-9">
             <h3 className="text-2xl font-semibold tracking-tight">Finding a file by its name</h3>
             <dl className="mt-8 grid gap-6">
               {search.map((entry) => (

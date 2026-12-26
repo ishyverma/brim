@@ -99,6 +99,7 @@
   body {
     position: relative;
     background: var(--color-sand);
+    transition: background-color 700ms ease;
     color: var(--color-ink);
     font-family: var(--font-sans);
     font-size: 1.0625rem;
@@ -341,17 +342,5 @@
     opacity: 0;
     transform: translateY(-14px) scale(1.18);
     transition-duration: 0ms;
-  }
-}
-
-.pebble {
-  position: absolute;
-  z-index: -5;
-  animation: set-down 220ms var(--ease-open);
-}
-@keyframes set-down {
-  from {
-    opacity: 0;
-    transform: translateY(-10px) scale(0.9);
   }
 }

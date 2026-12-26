@@ -73,11 +73,10 @@ export function Questions() {
     };
   }, []);
   return (
-    <section id="questions" data-sand="#ab959b" className="py-28 md:py-40">
+    <section id="questions" data-ground="#ab959b" className="py-28 md:py-40">
       <div className="wrap grid gap-10 lg:grid-cols-[1fr_1.5fr] lg:gap-16">
         <Heading title="Before you go." />
         <Accordion
-          data-stone=""
           className={cn(
             "stone rounded-[32px] px-6 md:px-8",
             linked && "**:data-[slot=accordion-content]:animate-none!",

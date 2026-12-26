@@ -191,10 +191,7 @@ export function Island({ does, why }: IslandProps) {
 
   const width = open ? `min(${entries[open.at]?.width ?? 0}px, calc(100vw - 2rem))` : "100%";
   return (
-    <header
-      data-apart=""
-      className="pointer-events-none fixed inset-x-0 top-0 z-50 flex justify-center p-3 pt-[max(0.75rem,env(safe-area-inset-top))] md:p-4"
-    >
+    <header className="pointer-events-none fixed inset-x-0 top-0 z-50 flex justify-center p-3 pt-[max(0.75rem,env(safe-area-inset-top))] md:p-4">
       <div
         ref={root}
         data-still={still || undefined}

@@ -60,7 +60,7 @@ export function Morph({ children: text, by = "letters", duration = 260, classNam
   }, [by, duration]);
 
   return (
-    <span ref={place} data-apart="" className={className}>
+    <span ref={place} className={className}>
       {first}
     </span>
   );

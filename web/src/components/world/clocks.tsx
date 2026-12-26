@@ -136,7 +136,7 @@ export function Clocks() {
   return (
     <div className="mt-10 grid items-center gap-10 md:mt-14 md:grid-cols-[1.1fr_1fr] md:gap-16">
       {/* A new canvas each time it comes near: a context that has been let go cannot be had again. */}
-      <div ref={place} data-stone="" className="mx-auto aspect-square w-full max-w-110 rounded-full">
+      <div ref={place} className="lifted mx-auto aspect-square w-full max-w-110 rounded-full">
         <canvas
           key={live ? "near" : "far"}
           ref={canvas}
@@ -149,7 +149,7 @@ export function Clocks() {
           className="size-full cursor-grab touch-pan-y active:cursor-grabbing"
         />
       </div>
-      <div data-calm="">
+      <div>
         <ul>
           {cities.map((city, n) => (
             <li key={city.name}>

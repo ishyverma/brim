@@ -65,7 +65,7 @@ export function Tree({ children }: { children: ReactNode }) {
     <section
       ref={section}
       id="focus"
-      data-sand="#cfd3bd"
+      data-ground="#cfd3bd"
       className="relative h-[300svh] motion-reduce:h-auto"
     >
       <div className="sticky top-0 flex min-h-svh items-center overflow-hidden motion-reduce:relative">
@@ -82,7 +82,6 @@ export function Tree({ children }: { children: ReactNode }) {
           <canvas
             ref={canvas}
             role="img"
-            data-calm=""
             aria-label="A banyan tree growing line by line inside a glass cube"
             className="mx-auto aspect-square w-full max-w-[min(100%,78svh)] max-md:max-h-[52svh]"
           />

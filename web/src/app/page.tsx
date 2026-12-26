@@ -1,7 +1,7 @@
 import { Clips } from "@/components/clips/clips";
 import { Ending } from "@/components/ending/ending";
 import { Focus } from "@/components/focus/focus";
-import { Ground } from "@/components/garden/ground";
+import { Ground } from "@/components/shared/ground";
 import { Menus } from "@/components/menus/menus";
 import { Header } from "@/components/nav/header";
 import { Opening } from "@/components/opening/opening";

@@ -14,10 +14,7 @@ export function Command() {
     setTimeout(() => setCopied(false), 2000);
   };
   return (
-    <div
-      data-stone=""
-      className="stone mx-auto mt-10 flex max-w-212 items-center gap-3 rounded-full p-2 pl-6 text-left"
-    >
+    <div className="stone mx-auto mt-10 flex max-w-212 items-center gap-3 rounded-full p-2 pl-6 text-left">
       {/* Long on a phone, so it can be pushed along with a finger or the arrow keys. */}
       <code
         tabIndex={0}
