@@ -1,17 +1,15 @@
-import { Bar } from "@/components/bar/bar";
-
+import { Bar } from "./bar";
 import { Command } from "./command";
 import { Sheet } from "./sheet";
 
-/** The garden at night. */
+/** The page at night. */
 export function Ending() {
   return (
     <footer
       id="get"
-      data-sand="#4d4b60"
-      className="flex min-h-svh flex-col overflow-x-clip bg-[linear-gradient(transparent,rgb(20_20_34/0.6)_22%)] pt-32 text-white md:pt-44"
+      className="flex min-h-svh flex-col overflow-x-clip bg-[#2c2a3c] pt-32 text-white md:pt-44"
     >
-      <div data-calm="" className="wrap text-center">
+      <div className="wrap text-center">
         <h2 className="text-[clamp(2.6rem,8.500vw,6.500rem)] display">Leave it as you found it.</h2>
         <p className="mx-auto mt-6 max-w-[46ch] text-lg text-white/90 md:text-xl">
           Quit Brim and your Dock is back, just as it was. It’s free, and built from its source on your own
@@ -23,8 +21,8 @@ export function Ending() {
           <code className="font-mono">xcode-select --install</code>
         </p>
       </div>
-      <div className="mt-auto pt-24 pb-20 md:pb-24">
-        <Bar shown={null} />
+      <div className="wrap mt-auto pt-20 pb-20 md:pb-24">
+        <Bar />
       </div>
       <Sheet />
     </footer>
