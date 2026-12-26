@@ -232,6 +232,15 @@ struct Win: Identifiable, Equatable {
         if !bare, let u = Demo.wallpaper, let i = NSImage(contentsOf: u)?.cgImage(forProposedRect: nil, context: nil, hints: nil) { pictures[1] = (i, .now); if let p = i.cropping(to: CGRect(x: 0, y: i.height / 3, width: i.width / 2, height: i.height / 3)) { pictures[3] = (p, .now); pictures[6] = (p, .now) } }
         if now { present() }
     }
+    /// The same, with other windows and their pictures.
+    func demo(_ windows: [(title: String, app: String, picture: CGImage?)]) {
+        demo(present: false)
+        pictures = [:]
+        all = windows.enumerated().map { Win(window: UInt32($0.offset + 1), pid: 1, title: $0.element.title, app: $0.element.app, path: "/System/Applications/\($0.element.app).app") }
+        for (n, w) in windows.enumerated() { if let p = w.picture { pictures[UInt32(n + 1)] = (p, .now) } }
+        shown = all; started = all.count; selected = 1
+        present()
+    }
     /// The windows that are really there, and how long finding them takes.
     func demoReal() {
         let t = ContinuousClock.now
