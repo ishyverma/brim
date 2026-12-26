@@ -1,6 +1,7 @@
 import * as THREE from "three/webgpu";
 import { WebGPUPathTracer } from "three-gpu-pathtracer/webgpu";
 
+import { icon } from "./icon.js";
 import { things } from "./things.js";
 
 const [WIDTH, HEIGHT] = [440, 628];
@@ -60,7 +61,7 @@ function paper(color, deep) {
 let renderer;
 /** Photographs one of them, and gives it back as a picture with its name on it. */
 window.photograph = async (at, samples, scale = 1) => {
-  const thing = things[at];
+  const thing = at === "icon" ? icon : things[at];
   if (!renderer) {
     renderer = new THREE.WebGPURenderer({ antialias: false });
     renderer.toneMapping = THREE.NeutralToneMapping;
@@ -68,7 +69,7 @@ window.photograph = async (at, samples, scale = 1) => {
     await renderer.init();
     await Promise.all(["800 40px Figtree", "600 40px Figtree"].map((face) => document.fonts.load(face)));
   }
-  const [w, h] = [Math.round(WIDTH * scale), Math.round(HEIGHT * scale)];
+  const [w, h] = (thing.size ?? [WIDTH, HEIGHT]).map((side) => Math.round(side * scale));
   renderer.setPixelRatio(1);
   renderer.setSize(w, h);
   renderer.toneMappingExposure = thing.exposure ?? 0.53;
@@ -78,7 +79,7 @@ window.photograph = async (at, samples, scale = 1) => {
   scene.background = new THREE.Color(thing.back);
   if (!thing.bare) scene.add(paper(thing.back, thing.deep ?? 1.6));
   const { from = [0, 3.3, 13], to = [0, 1.92, 0], angle = 22 } = thing.eye ?? {};
-  const camera = new THREE.PerspectiveCamera(angle, WIDTH / HEIGHT, 0.1, 100);
+  const camera = new THREE.PerspectiveCamera(angle, w / h, 0.1, 100);
   camera.position.set(...from);
   camera.lookAt(...to);
   await thing.build(scene);
@@ -108,7 +109,7 @@ window.photograph = async (at, samples, scale = 1) => {
   pen.font = `800 ${33 * scale}px Figtree`;
   pen.letterSpacing = `${-0.6 * scale}px`;
   pen.fillStyle = thing.ink;
-  pen.fillText(thing.name, 32 * scale, 60 * scale);
+  if (!thing.size) pen.fillText(thing.name, 32 * scale, 60 * scale);
   tracer.dispose?.();
   scene.environment.dispose();
   return { name: thing.name, took: Math.round(performance.now() - start), png: sheet.toDataURL("image/png") };

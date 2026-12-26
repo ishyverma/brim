@@ -7,7 +7,7 @@ cd "${0:A:h}"
 app=dist/Brim.app; res=$app/Contents/Resources
 mkdir -p .build/support
 (
-  [[ .build/support/Brim.icns -nt Support/icon.swift ]] || { swift Support/icon.swift .build/support/Brim.iconset && iconutil -c icns .build/support/Brim.iconset -o .build/support/Brim.icns }
+  [[ .build/support/Brim.icns -nt Support/icon.swift && .build/support/Brim.icns -nt Support/icon.jpg ]] || { swift Support/icon.swift .build/support/Brim.iconset && iconutil -c icns .build/support/Brim.iconset -o .build/support/Brim.icns }
   # What is playing may only be asked by macOS's own programs, so this small part is run by one of them.
   [[ .build/support/nowplaying.dylib -nt Support/nowplaying.m ]] || clang -fobjc-arc -dynamiclib -O2 -arch arm64e -arch arm64 -arch x86_64 -mmacosx-version-min=15.0 -framework Foundation Support/nowplaying.m -o .build/support/nowplaying.dylib
 ) & parts=$!
