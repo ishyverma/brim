@@ -1,0 +1,16 @@
+{
+  "name": "brim-art",
+  "private": true,
+  "type": "module",
+  "description": "The studio in which the twenty posters are photographed. The site does not need any of this.",
+  "scripts": {
+    "posters": "node posters.mjs"
+  },
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.1",
+    "three": "^0.188.0",
+    "three-gpu-pathtracer": "^0.0.31",
+    "three-mesh-bvh": "^0.10.1"
+  }
+}

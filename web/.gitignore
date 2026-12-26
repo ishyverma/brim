@@ -4,3 +4,6 @@ out/
 next-env.d.ts
 *.tsbuildinfo
 art/__pycache__/
+art/studio/look.png
+art/studio/run.log
+art/films/

@@ -15,7 +15,7 @@ const config = [
       "@next/next/no-img-element": "off",
     },
   },
-  { ignores: [".next/**", "out/**", "next-env.d.ts", "src/components/vendor/**"] },
+  { ignores: [".next/**", "out/**", "next-env.d.ts", "art/node_modules/**", "src/components/vendor/**"] },
 ];
 
 export default config;
