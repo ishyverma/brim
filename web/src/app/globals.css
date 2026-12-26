@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* The first of the posters comes with the page: nobody waits for a picture to see something. */
+@import "../components/opening/first.css";
 
 @theme {
   --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
