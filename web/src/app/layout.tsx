@@ -26,7 +26,7 @@ export const metadata: Metadata = {
         url: "/og.jpg",
         width: 1200,
         height: 630,
-        alt: "Brim’s islands as stones in a raked sand garden",
+        alt: "A calmer Mac, from the bottom up: a wall of posters running through one of Brim’s islands",
       },
     ],
   },
