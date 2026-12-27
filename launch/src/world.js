@@ -1,8 +1,11 @@
-// What there is: Brim, and the old Dock.
+// What there is: Brim, and the old Dock with its birthday candles.
 import * as THREE from "three/webgpu";
+import { Font } from "three/examples/jsm/loaders/FontLoader.js";
+import { TTFLoader } from "three/examples/jsm/loaders/TTFLoader.js";
+import { TextGeometry } from "three/examples/jsm/geometries/TextGeometry.js";
 
-import { ball, blend, box, dEgg, gloss, group, matte, meets, print, put, skin, soft, tube, v } from "../../web/art/studio/shapes.js";
-import { clamp, mix } from "./move.js";
+import { ball, blend, box, dEgg, gloss, group, matte, meets, print, put, rod, skin, soft, tube, turned, v } from "../../web/art/studio/shapes.js";
+import { clamp, mix, wobble } from "./move.js";
 
 /** How high the line is that Brim holds on to, in its own measures. */
 const GRIP = 1.23;
@@ -86,8 +89,8 @@ export function makeBrim() {
   return { all, pose, body: lean };
 }
 
-/** What the old Dock is made of: seven tiles nobody has looked at for years, on a shelf of glass. */
-export function makeDock() {
+/** What the old Dock is made of: seven tiles nobody has looked at for years, on a shelf of glass, and two candles. */
+export function makeDock(fontFile) {
   const all = new THREE.Group();
   const glass = new THREE.MeshPhysicalMaterial({ color: "#c9d4dd", roughness: 0.14, transparent: true, opacity: 0.42, clearcoat: 1, clearcoatRoughness: 0.05, depthWrite: false });
   const shelf = put(all, box(5, 0.075, 0.92, 0.035, 6), glass, [0, 0.04, 0]);
@@ -113,7 +116,35 @@ export function makeDock() {
     put(tile, new THREE.PlaneGeometry(0.5, 0.5), matte("#ffffff", { map: face, transparent: true, roughness: 0.6 }), [0, 0, 0.0865]);
     return tile;
   });
-  return { all, shelf, tiles };
+  // Two candles in the shape of its age.
+  const font = new Font(new TTFLoader().parse(fontFile)), cake = group(tiles[3], [0, 0.27, 0]);
+  const wax = [["2", "#ff6f91", -0.17], ["5", "#5cc8e8", 0.17]].map(([digit, color, x]) => {
+    const shape = new TextGeometry(digit, { font, size: 0.44, depth: 0.07, curveSegments: 24, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.014, bevelSegments: 5 });
+    shape.computeBoundingBox(); const b = shape.boundingBox; shape.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -0.035);
+    const one = group(cake, [x, 0, 0]), high = b.max.y - b.min.y;
+    put(one, shape, gloss(color, { roughness: 0.35 }));
+    put(one, rod(0.009, 0.09), matte("#2a1a12"), [0, high + 0.04, 0]);
+    const fire = group(one, [0, high + 0.07, 0]);
+    const drop = (r, h) => turned([[0, 0], [r * 0.7, h * 0.1], [r, h * 0.3], [r * 0.66, h * 0.6], [r * 0.2, h * 0.88], [0, h]], true, 40);
+    const outer = put(fire, drop(0.058, 0.25), flat(new THREE.Color(3.2, 1.35, 0.28), { transparent: true, opacity: 0.92 }));
+    const inner = put(fire, drop(0.034, 0.15), flat(new THREE.Color(5, 3.6, 1.7)), [0, 0.008, 0.02]);
+    const halo = put(fire, new THREE.PlaneGeometry(1.5, 1.5), flat("#ff9a3c", { map: spot(2.6), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.55 }), [0, 0.1, 0.06]);
+    const lamp = new THREE.PointLight("#ffa04a", 1, 9, 1.7); lamp.position.set(0, 0.2, 0.12); fire.add(lamp);
+    const smoke = Array.from({ length: 9 }, () => put(one, new THREE.PlaneGeometry(1, 1), flat("#d9c8bc", { map: spot(2), transparent: true, depthWrite: false, opacity: 0 }), [0, high + 0.1, 0.1]));
+    return { one, fire, outer, inner, halo, lamp, smoke, high };
+  });
+  /** `burn` is how much of the flames is left, `wind` how far they are blown back, `out` for how long they have been out. */
+  const candles = ({ t, burn, wind = 0, out = -1 }) => wax.forEach(({ fire, halo, lamp, smoke, high }, n) => {
+    const w = wobble(t, n * 4);
+    fire.visible = burn > 0.01; lamp.intensity = burn * (2.1 + w * 0.35); halo.material.opacity = burn * (0.5 + w * 0.06);
+    fire.rotation.set(wind * -1.25, 0, w * 0.07 + (n ? 0.05 : -0.05)); fire.scale.set(burn * (1 + w * 0.06), burn * (1 + w * 0.16) * (1 + wind * 0.25), burn);
+    smoke.forEach((s, k) => {
+      const age = out - k * 0.11 - n * 0.06; s.visible = age > 0 && age < 2.4;
+      if (!s.visible) return;
+      s.position.set(Math.sin(age * 2.6 + k * 0.5 + n * 2) * 0.09 * age, high + 0.08 + age * 0.62, 0.1 - age * 0.1); s.scale.setScalar(0.1 + age * 0.34); s.material.opacity = 0.2 * Math.sin(clamp(age / 2.4) * Math.PI) ** 0.7;
+    });
+  });
+  return { all, shelf, tiles, cake, candles };
 }
 
 export { THREE };
