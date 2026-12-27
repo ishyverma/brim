@@ -1,7 +1,7 @@
 // What there is.
 import * as THREE from "three/webgpu";
 
-import { ball, blend, dEgg, gloss, group, matte, meets, print, put, skin, soft, tube, v } from "../../web/art/studio/shapes.js";
+import { ball, blend, box, dEgg, gloss, group, matte, meets, print, put, skin, soft, tube, v } from "../../web/art/studio/shapes.js";
 import { clamp, mix } from "./move.js";
 
 /** How high the line is that Brim holds on to, in its own measures. */
@@ -50,6 +50,13 @@ export function makeBrim() {
   for (let n = 0; n < 26; n++) { const a = (n / 26) * Math.PI * 2; put(hat, ball(0.075, 20), matte("#ffd84d"), [Math.cos(a) * 0.43, -0.02 + (n % 2) * 0.03, Math.sin(a) * 0.43]); }
   for (let n = 0; n < 40; n++) { const y = 1 - (2 * (n + 0.5)) / 40, a = n * 2.4, r = Math.sqrt(1 - y * y); put(hat, ball(0.07, 16), matte("#ffd84d"), [Math.cos(a) * r * 0.1, 0.86 + y * 0.1, Math.sin(a) * r * 0.1]); }
 
+  const phones = group(whole);
+  put(phones, tube(Array.from({ length: 13 }, (_, n) => { const a = Math.PI * (n / 12); return [Math.cos(a) * 1.36, 1.55 + Math.sin(a) * 1.34, 0.1]; }), 0.085), gloss("#fff4e2", { roughness: 0.3 }));
+  for (const side of [-1, 1]) {
+    put(phones, box(0.3, 0.86, 0.78, 0.15, 10), gloss("#fff4e2", { roughness: 0.3 }), [side * 1.4, 1.52, 0.12]);
+    put(phones, box(0.2, 0.74, 0.66, 0.1, 8), matte("#3a1a14"), [side * 1.25, 1.52, 0.12]);
+  }
+
   const pose = (p = {}) => {
     const { at = [0, 0, 0], size = 1, turn = [0, 0, 0], up = 0, squash = 0, look = [0, 0], shut = 0, wide = 1, mood = "open", mouth: o = 0, blush = 0, paws = [{}, {}], wears = "", cut = true, flip = false, shade = 0.4 } = p;
     all.position.set(...at); all.scale.setScalar(size); all.rotation.set(0, 0, flip ? Math.PI : 0);
@@ -74,7 +81,7 @@ export function makeBrim() {
       hand.position.set(side * 0.94 + x, y, 0.62 + z); hand.rotation.set(0, side * 0.12, side * -0.04 + roll);
       s.position.set(side * 0.94 + x + 0.04, y - 0.2, 0.55 + z); s.scale.set(0.85, 0.75, 1); s.material.opacity = shade * clamp(1 - Math.abs(y) * 2);
     });
-    hat.visible = wears === "hat";
+    hat.visible = wears === "hat"; phones.visible = wears === "phones";
   };
   return { all, pose, body: lean };
 }
