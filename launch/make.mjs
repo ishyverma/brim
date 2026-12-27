@@ -1,8 +1,8 @@
-// Looks at single moments of the launch film, side by side.
-//   node make.mjs --stills 1.5,6.7 [--out sheet.png]
+// Makes the launch film.   node make.mjs [--draft] [--from 0] [--to 57] [--out film.mp4]      the film, without its sound
+//                          node make.mjs --stills 1.5,6.7 [--out sheet.png]                  single moments, side by side
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,16 +11,20 @@ import { fileURLToPath } from "node:url";
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const tools = createRequire(here("../web/art/package.json")), { build } = tools("esbuild"), { chromium } = tools("playwright-core");
-const say = (name, or) => { const n = process.argv.indexOf(`--${name}`); return n < 0 ? or : process.argv[n + 1]; };
-const clips = process.env.CLIPS ?? here("clips"), stills = say("stills", "1.9,5.1,8.2").split(",").map(Number);
-const high = Number(say("high", 540)), wide = (high * 16) / 9;
-const out = say("out", here("look.png"));
+const say = (name, or) => { const n = process.argv.indexOf(`--${name}`); return n < 0 ? or : process.argv[n + 1]; }, has = (name) => process.argv.includes(`--${name}`);
+const clips = process.env.CLIPS ?? here("clips"), stills = say("stills")?.split(",").map(Number), draft = has("draft") || !!stills;
+const high = Number(say("high", draft ? 540 : 2160)), wide = (high * 16) / 9, rate = Number(say("rate", draft && !stills ? 30 : 60));
+const [from, to, out] = [Number(say("from", 0)), Number(say("to", 57)), say("out", here(stills ? "look.png" : "film.mp4"))];
+
+/** Stops everything well before the Mac runs out of memory: how much of it is swapped out, in megabytes. */
+const swapped = () => Number(/used = ([\d.]+)M/.exec(execFileSync("sysctl", ["-n", "vm.swapusage"]).toString())?.[1] ?? 0), atFirst = swapped();
+function guard() { const more = swapped() - atFirst; if (more > 1500) throw new Error(`stopped: ${more.toFixed(0)} MB more are swapped out than at the start`); return more; }
 
 /** The frames of a recording, one after another, as they are asked for. */
 const running = new Map(); let turn = 0;
 function reel(name, at) {
   // On the slow, cool cores. They were filmed three times slower than it is, and begin with a moment in which nothing happens.
-  const p = spawn("taskpolicy", ["-b", "ffmpeg", "-v", "error", "-threads", "2", "-hwaccel", "videotoolbox", "-ss", String((Math.max(0, at / 60 - 0.0001) + 0.12) * 3), "-i", join(clips, `${name}.mov`), "-vf", `setpts=PTS/3,fps=60,scale=${wide}:${high}:flags=area:in_color_matrix=bt709:out_color_matrix=bt601:out_range=pc,format=yuvj420p`, "-c:v", "mjpeg", "-threads", "2", "-q:v", "2", "-f", "image2pipe", "-"]);
+  const p = spawn("taskpolicy", ["-b", "ffmpeg", "-v", "error", "-threads", "2", "-hwaccel", "videotoolbox", "-ss", String((Math.max(0, at / 60 - 0.0001) + 0.12) * 3), "-i", join(clips, `${name}.mov`), "-vf", `setpts=PTS/3,fps=60,scale=${wide}:${high}:flags=${draft ? "area" : "fast_bilinear"}:in_color_matrix=bt709:out_color_matrix=bt601:out_range=pc,format=yuvj420p`, "-c:v", "mjpeg", "-threads", "2", "-q:v", "2", "-f", "image2pipe", "-"]);
   let rest = Buffer.alloc(0), next = at, last, done = false; const have = new Map(), waiting = [];
   const tellAll = () => { for (const w of waiting.splice(0)) w(); };
   p.stdout.on("data", (d) => {
@@ -64,14 +68,38 @@ try {
   const page = await browser.newPage(); let bad = false;
   page.on("pageerror", (e) => { bad = true; console.log(String(e)); }); const told = new Set(); page.on("console", (l) => { const w = l.text().slice(0, 600); if (["error", "warning"].includes(l.type()) && told.size < 4 && !told.has(w)) { told.add(w); console.log(w); } });
   await page.goto(`http://127.0.0.1:${server.address().port}/`); await page.waitForFunction("window.frame_");
-  await page.evaluate(([w, h, q]) => open_(w, h, q), [wide, high, true]);
+  await page.evaluate(([w, h, q]) => open_(w, h, q), [wide, high, draft]);
   const start = Date.now();
-  {
+  if (stills) {
     const folder = mkdtempSync(join(tmpdir(), "look-")); let n = 0;
     take = async (b) => writeFileSync(join(folder, `${n++}.jpg`), b);
     await page.evaluate(async ([ts, many]) => { for (const t of ts) { const c = await frame_(t, many); const b = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.95)); await fetch("/take", { method: "POST", body: b }); } }, [stills, Number(say("many", 12))]);
     const across = Number(say("across", 3)), pads = (across - (n % across)) % across; for (let k = 0; k < pads; k++) { writeFileSync(join(folder, `${n}.jpg`), readFileSync(join(folder, `${n - 1}.jpg`))); n++; }
     execFileSync("ffmpeg", ["-v", "error", "-y", "-i", join(folder, "%d.jpg"), "-vf", `tile=${across}x${n / across}`, "-frames:v", "1", out]); rmSync(folder, { recursive: true });
+  } else {
+    mkdirSync(join(out, ".."), { recursive: true });
+    // The chip for films in the Mac writes it, right from the picture: nothing passes through the processor but the result.
+    const film = spawn("ffmpeg", ["-v", "error", "-y", "-f", "h264", "-framerate", String(rate), "-i", "-", "-c", "copy", "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-color_range", "tv", out], { stdio: ["pipe", "inherit", "inherit"] });
+    take = async (b) => { if (!film.stdin.write(b)) await once(film.stdin, "drain"); };
+    await page.evaluate(async ([width, height, framerate, bitrate]) => {
+      window.parts = []; const config = { codec: "avc1.640034", width, height, framerate, bitrate, bitrateMode: "variable", hardwareAcceleration: "prefer-hardware", latencyMode: "quality", avc: { format: "annexb" } };
+      if (!(await VideoEncoder.isConfigSupported(config)).supported) throw new Error("the chip does not write this");
+      window.pen = new VideoEncoder({ output: (c) => { const b = new Uint8Array(c.byteLength); c.copyTo(b); window.parts.push(b); }, error: (e) => { window.broken = String(e); } }); window.pen.configure(config);
+    }, [wide, high, rate, draft ? 12e6 : 110e6]);
+    const first = Math.round(from * rate), last = Math.round(to * rate);
+    for (let n = first; n < last && !bad; n += 30) {
+      guard();
+      // The screen belongs to whoever works on it: a breath for it after every half second of film.
+      await new Promise((ok) => setTimeout(ok, 250));
+      await page.evaluate(async ([a, b, rate, first, last]) => {
+        for (let n = a; n < b; n++) { const c = await frame_((n + 0.5) / rate); const f = new VideoFrame(c, { timestamp: Math.round(((n - first) / rate) * 1e6), duration: Math.round(1e6 / rate) }); window.pen.encode(f, { keyFrame: (n - first) % 60 === 0 }); f.close(); while (window.pen.encodeQueueSize > 2) await new Promise((ok) => setTimeout(ok, 5)); }
+        if (b === last) await window.pen.flush();
+        if (window.broken) throw new Error(window.broken);
+        const all = new Blob(window.parts.splice(0)); if (all.size) await fetch("/take", { method: "POST", body: all });
+      }, [n, Math.min(last, n + 30), rate, first, last]);
+      if ((n - first) % (rate * 2) === 0) console.log(`${(n / rate).toFixed(1)} s, ${running.size} readers, ${guard().toFixed(0)} MB swapped, ${((Date.now() - start) / Math.max(1, n + 30 - first)).toFixed(0)} ms a frame`);
+    }
+    film.stdin.end(); await once(film, "close"); if (bad) process.exitCode = 1;
   }
   console.log(`done in ${((Date.now() - start) / 1000).toFixed(0)} s`);
 } finally { for (const r of running.values()) r.p.kill("SIGKILL"); await browser.close(); server.close(); setTimeout(() => process.exit(), 100); }
