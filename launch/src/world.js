@@ -1,4 +1,4 @@
-// What there is: Brim, and the old Dock with its birthday candles.
+// What there is: Brim, the old Dock with its birthday candles, and the edge they stand on.
 import * as THREE from "three/webgpu";
 import { Font } from "three/examples/jsm/loaders/FontLoader.js";
 import { TTFLoader } from "three/examples/jsm/loaders/TTFLoader.js";
@@ -147,4 +147,21 @@ export function makeDock(fontFile) {
   return { all, shelf, tiles, cake, candles };
 }
 
+/** The dusk behind it, and the edge. */
+const rgb = (c) => [1, 3, 5].map((n) => (parseInt(c.slice(n, n + 2), 16) / 255).toFixed(5)).join(", ");
+export function makeEdge() {
+  const all = new THREE.Group();
+  // Worked out for every point: a picture of it would have steps in it, and in the dark one sees them.
+  const back = put(all, new THREE.PlaneGeometry(22, 12.5), new THREE.ShaderMaterial({
+    uniforms: { color: { value: new THREE.Color(1, 1, 1) } },
+    vertexShader: "varying vec2 at; void main() { at = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }",
+    fragmentShader: `uniform vec3 color; varying vec2 at; float s( float a, float b, float x ) { return clamp( ( x - a ) / ( b - a ), 0.0, 1.0 ); }
+      void main() { float d = length( at - vec2( 0.5, 0.4 ) ) * 2.0;
+      vec3 c = mix( vec3( ${rgb("#a5623f")} ), vec3( ${rgb("#7a4630")} ), s( 0.0, 0.3, d ) ); c = mix( c, vec3( ${rgb("#472a1f")} ), s( 0.3, 0.65, d ) ); c = mix( c, vec3( ${rgb("#2a1812")} ), s( 0.65, 1.0, d ) );
+      gl_FragColor = vec4( pow( c, vec3( 2.2 ) ) * color, 1.0 ); }`,
+  }), [0, 1.4, -3.2]);
+  back.material.color = back.material.uniforms.color.value;
+  const ledge = put(all, box(34, 3, 1.5, 0.2, 10), gloss("#3a1d11", { roughness: 0.5, clearcoat: 0.7, clearcoatRoughness: 0.24 }), [0, -1.5, 0.78]);
+  return { all, back, ledge };
+}
 export { THREE };
