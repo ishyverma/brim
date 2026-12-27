@@ -70,7 +70,9 @@ export function makeStage(width, height) {
   const develop = new THREE.ShaderMaterial({ vertexShader, fragmentShader: `uniform sampler2D map; uniform float seed; varying vec2 at;
     float grain( vec2 p ) { return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) + seed ) * 43758.5453 ); }
     void main() { vec3 c = clamp( texture2D( map, at ).rgb, 0.0, 1.0 ); c = mix( c * 12.92, 1.055 * pow( c, vec3( 1.0 / 2.4 ) ) - 0.055, step( 0.0031308, c ) );
-    gl_FragColor = vec4( c + ( grain( gl_FragCoord.xy ) + grain( gl_FragCoord.xy + 91.7 ) - 1.0 ) / 255.0, 1.0 ); }`, uniforms: { map: { value: sum.texture }, seed: { value: 0 } }, depthTest: false, depthWrite: false });
+    // Every colour has a grain of its own, two points wide, or the steps would come back where a film keeps half the colour.
+    vec2 p = floor( gl_FragCoord.xy / 2.0 ), q = gl_FragCoord.xy; vec3 g = vec3( grain( p ) + grain( p + 91.7 ), grain( p + 13.1 ) + grain( p + 57.3 ), grain( p + 37.9 ) + grain( p + 71.1 ) ) - 1.0;
+    gl_FragColor = vec4( c + ( g * 1.5 + grain( q ) + grain( q + 91.7 ) - 1.0 ) / 255.0, 1.0 ); }`, uniforms: { map: { value: sum.texture }, seed: { value: 0 } }, depthTest: false, depthWrite: false });
   const light = { sun: 1, sky: 1, room: 1 }, spin = 2.399963;
   /** `set(t)` puts everything where it is at a time. */
   function shoot(t, many, shutter, set) {
