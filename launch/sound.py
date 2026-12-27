@@ -99,6 +99,56 @@ for k in range(26): d = rng.exponential(0.09); add("fx", 9.12 + d, (glassy if k 
 add("fx", 9.42, squeak(190, 760, 0.24), 0.26); add("fx", 9.64, sung(494, 0.16, (500, 1700), 0.35), 0.28)
 t = time(0.56); add("fx", 9.44, fade(band(noise(0.56), 700, 9000) * (t / 0.56) ** 2.4, 0.02, 0.004), 0.36); add("fx", 9.44, fade(swept(160 * 2 ** (t / 0.56 * 2.6)) * (t / 0.56) ** 2, 0.02, 0.004), 0.16)
 
+# ================================================================ the song, 10 to 46.5
+CHORDS = [("F2", ["F3", "A3", "C4", "E4"]), ("D2", ["F3", "A3", "C4", "D4"]), ("Bb1", ["F3", "A3", "Bb3", "D4"]), ("C2", ["G3", "Bb3", "C4", "E4"])]
+HOOK = [(0, "C5"), (.375, "C5"), (.5, "D5"), (1, "C5"), (1.5, "F5"), (2.25, "E5"), (2.75, "C5"), (3, "A4"), (3.5, "C5")]          # the birthday song, in its Sunday clothes
+HOOK2 = [(0, "C5"), (.375, "C5"), (.5, "D5"), (1, "C5"), (1.5, "G5"), (2.25, "F5"), (2.75, "D5"), (3, "C5"), (3.5, "E5")]
+B = 0.5
+add("drums", 10, boom(), 0.7); t = time(2.2); add("fx", 10, fade(band(noise(2.2), 5000) * np.exp(-t * 2.4), 0.001, 0.2), 0.16)
+for bar in range(16):
+    s, (root, notes) = 10 + bar * 2, CHORDS[bar % 4]
+    quiet = 20.5 <= s + 0.6 and s < 23; tiny = 34 <= s < 38
+    p = pad([hz(n) for n in notes], 2.1); i = int(s * SR); buses["pad"][i:i + len(p)] += p * (0.034 if quiet else 0.02)
+    for k in range(16):
+        q = s + k * B / 4
+        soft = 20.5 <= q < 23.4
+        if not soft:
+            if k % 4 == 0: add("drums", q, kick(), 0.62)
+            if k % 8 == 4: add("drums", q, clap(), 0.4, 0.05)
+            if k % 4 == 2: add("drums", q + 0.004, hat(0.09), 0.17, 0.25)
+            elif bar % 2 or q > 18: add("drums", q + (0.012 if k % 2 else 0), hat(0.03), 0.075, -0.25)
+        elif k % 8 == 4: add("drums", q, tick(900), 0.12)
+        play = {0: 1, 3: .8, 6: .9, 8: .7, 10: .8, 11: .6, 14: .9}.get(k)
+        if play and not soft: f = hz(root) * (2 if k in (6, 11, 14) else 1); add("bass", q, bass(f, 0.2 if k != 0 else 0.3), 0.3 * play)
+        elif soft and k in (0, 8): add("bass", q, bass(hz(root), 0.9), 0.16)
+    for b, n in (HOOK if bar % 2 == 0 else HOOK2):
+        q = s + b * B; soft = 20.5 <= q < 23.4
+        if n and root in ("Bb1",): n = {"E5": "D5"}.get(n, n)
+        if soft: add("tune", q, box_note(hz(n), 1.3), 0.1, 0.15)
+        else:
+            add("tune", q, pluck(hz(n)), 0.23, -0.1)
+            if s >= 26: add("tune", q, pluck(hz(n) * 2, 0.3), 0.07, 0.35)
+    if not quiet:
+        for b, n in ((1.75, notes[2]), (3.75, notes[3])): add("tune", s + b * B, sung(hz(n) * 2, 0.12), 0.15, 0.3)
+        for b in (0.5, 1.5, 2.5, 3.5):
+            if s >= 14:
+                for n in notes[1:]: add("tune", s + b * B, pluck(hz(n), 0.18, 0.4), 0.055, 0.4)
+# Where it stops for breath, and comes back.
+for q in np.arange(23.0, 23.5, 0.125): add("drums", q, snare(), 0.14 + (q - 23) * 0.4)
+for q in np.arange(33.5, 34, 0.125): add("drums", q, snare(), 0.16 + (q - 33.5) * 0.4)
+for k in range(8): add("drums", 34 + k * 0.5, clap(), 0.3); add("fx", 34 + k * 0.5, bloop(300 + k * 45, 600 + k * 90), 0.2, (-1) ** k * 0.3)
+for k in range(4): add("fx", 40 + k * 0.5, glassy(1000 * 2 ** ([0, 4, 7, 12][k] / 12)), 0.16)
+buses["tune"][int(42.36 * SR):int(42.5 * SR)] *= np.linspace(1, 0, int(42.5 * SR) - int(42.36 * SR))[:, None]
+for k in ("tune", "bass", "pad", "drums"): buses[k][int(42.5 * SR):] = 0
+# Four words, four stamps.
+for k, (q, root) in enumerate(((42.5, "F2"), (43.5, "D2"), (44.5, "Bb1"), (45.5, "C2"))):
+    add("drums", q, boom(), 0.62); add("drums", q, clap(), 0.5); add("bass", q, bass(hz(root), 0.55), 0.36)
+    for n in CHORDS[k][1]: add("tune", q, pluck(hz(n) * 2, 0.7), 0.11); add("tune", q, pluck(hz(n), 0.7), 0.1)
+    for j, d in enumerate((0.5, 0.625, 0.75, 0.875)):
+        if k < 3: add("drums", q + d, hat(0.04), 0.12); add("bass", q + d, bass(hz(root) * (2 if j % 2 else 1), 0.1), 0.18)
+    if k: add("fx", q - 0.02, sung([349, 392, 440, 523][k], 0.14, slide=0.2), 0.26)
+add("fx", 42.55, squeak(300, 800, 0.16), 0.14); add("fx", 45.95, sung(523, 0.22, (600, 1500), 0.12), 0.24)
+
 # ================================================================ together
 def hall(x, s, wet):
     n = int(SR * s); t = np.arange(n) / SR; out = np.empty_like(x)
