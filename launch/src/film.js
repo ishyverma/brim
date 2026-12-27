@@ -16,7 +16,10 @@ const CLIPS = [
   { name: "menus", from: 23.5, to: 28, at: 0.5, way: "down" },
   { name: "search", from: 28, to: 31.5, at: 0.5, way: "up" },
   { name: "windows", from: 31.5, to: 34, at: 0.35, way: "left" },
+  ...["ai", "github", "leet", "contest", "world", "screen", "ports", "mac"].map((name, n) => ({ name, from: 34 + n * 0.5, to: 34.5 + n * 0.5, at: 0.8, way: "kick" })),
+  { name: "arrive", from: 38, to: 40, at: 2.4, way: "kick" },
 ];
+const NAMES = ["AI limits", "GitHub", "LeetCode", "Contests", "World clock", "Screen time", "Localhost", "This Mac"];
 
 const LINES = [
   { text: "The Dock turned 25.", from: -0.3, to: 3.4, y: 150, size: 150, step: 0.12 },
@@ -31,6 +34,9 @@ const LINES = [
   { text: "Search that does sums.", from: 28.1, to: 30.3, y: 230, size: 150, color: INK },
   { text: "And sets timers.", from: 30.42, to: 31.42, y: 230, size: 150, color: INK },
   { text: "Every window, in sight.", from: 31.6, to: 33.9, y: 230, size: 150 },
+  ...NAMES.map((text, n) => ({ text, from: 34 + n * 0.5, to: 34.5 + n * 0.5 + 0.16, ...(["ai", "screen", "world", "contest"].includes(CLIPS[8 + n].name) ? { text: text.replace(" ", "|"), x: 76, y: n === 3 ? 560 : 480, size: { ai: 165, screen: 165, world: 138, contest: 124 }[CLIPS[8 + n].name], align: "left" } : { y: 200, size: 180 }), color: ["contest", "leet", "ports"].includes(CLIPS[8 + n].name) ? CREAM : INK, way: "stamp", step: 0 })),
+  { text: "19 islands.", from: 38, to: 39.92, y: 300, size: 250, color: INK, way: "stamp", step: 0 },
+  { text: "Keep the ones you like.", from: 38.5, to: 39.92, y: 480, size: 110, color: INK },
 ];
 
 let stage, brim, dock, edge, lines, sheets, fontFile;
