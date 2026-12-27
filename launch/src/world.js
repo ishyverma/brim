@@ -1,7 +1,7 @@
 // What there is.
 import * as THREE from "three/webgpu";
 
-import { ball, blend, dEgg, gloss, group, meets, print, put, skin, soft, tube, v } from "../../web/art/studio/shapes.js";
+import { ball, blend, dEgg, gloss, group, matte, meets, print, put, skin, soft, tube, v } from "../../web/art/studio/shapes.js";
 import { clamp, mix } from "./move.js";
 
 /** How high the line is that Brim holds on to, in its own measures. */
@@ -39,8 +39,19 @@ export function makeBrim() {
   const pawShape = skin(paw, [-0.4, -0.5, -0.5], [0.4, 0.4, 0.6], 0.018), pawSkin = gloss("#ffa757", { roughness: 0.34, clearcoatRoughness: 0.08 });
   const hands = [-1, 1].map((side) => ({ side, hand: put(all, pawShape, pawSkin, [0, 0, 0], [0, 0, 0], 0.88), shade: put(all, new THREE.PlaneGeometry(1, 1), flat("#000000", { map: spot(1.5), transparent: true, depthWrite: false, opacity: 0.4 })) }));
 
+  // What it wears.
+  const hat = group(whole, [0.12, 2.68, 0.05], [0, 0, -0.16], 0.86);
+  const stripes = print(512, 512, (pen, w, h) => {
+    pen.fillStyle = "#ff4f7b"; pen.fillRect(0, 0, w, h); pen.fillStyle = "#fff3df";
+    for (let n = -8; n < 16; n++) { pen.beginPath(); pen.moveTo(n * 64, 0); pen.lineTo(n * 64 + 32, 0); pen.lineTo(n * 64 + 32 + 190, h); pen.lineTo(n * 64 + 190, h); pen.fill(); }
+  });
+  stripes.wrapS = THREE.RepeatWrapping; stripes.repeat.set(2, 1);
+  put(hat, new THREE.CylinderGeometry(0.02, 0.44, 0.86, 96, 1, true), matte("#ffffff", { map: stripes, side: THREE.DoubleSide, roughness: 0.6 }), [0, 0.4, 0]);
+  for (let n = 0; n < 26; n++) { const a = (n / 26) * Math.PI * 2; put(hat, ball(0.075, 20), matte("#ffd84d"), [Math.cos(a) * 0.43, -0.02 + (n % 2) * 0.03, Math.sin(a) * 0.43]); }
+  for (let n = 0; n < 40; n++) { const y = 1 - (2 * (n + 0.5)) / 40, a = n * 2.4, r = Math.sqrt(1 - y * y); put(hat, ball(0.07, 16), matte("#ffd84d"), [Math.cos(a) * r * 0.1, 0.86 + y * 0.1, Math.sin(a) * r * 0.1]); }
+
   const pose = (p = {}) => {
-    const { at = [0, 0, 0], size = 1, turn = [0, 0, 0], up = 0, squash = 0, look = [0, 0], shut = 0, wide = 1, mood = "open", mouth: o = 0, blush = 0, paws = [{}, {}], cut = true, flip = false, shade = 0.4 } = p;
+    const { at = [0, 0, 0], size = 1, turn = [0, 0, 0], up = 0, squash = 0, look = [0, 0], shut = 0, wide = 1, mood = "open", mouth: o = 0, blush = 0, paws = [{}, {}], wears = "", cut = true, flip = false, shade = 0.4 } = p;
     all.position.set(...at); all.scale.setScalar(size); all.rotation.set(0, 0, flip ? Math.PI : 0);
     lean.position.set(p.slide ?? 0, up, 0); lean.rotation.set(turn[0] - 0.06, turn[1], turn[2], "YXZ");
     // It gets wider by as much as it gets lower, from where it is held.
@@ -63,6 +74,7 @@ export function makeBrim() {
       hand.position.set(side * 0.94 + x, y, 0.62 + z); hand.rotation.set(0, side * 0.12, side * -0.04 + roll);
       s.position.set(side * 0.94 + x + 0.04, y - 0.2, 0.55 + z); s.scale.set(0.85, 0.75, 1); s.material.opacity = shade * clamp(1 - Math.abs(y) * 2);
     });
+    hat.visible = wears === "hat";
   };
   return { all, pose, body: lean };
 }
