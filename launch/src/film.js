@@ -1,5 +1,5 @@
 // The launch film of Brim, from its first moment to its last. 120 beats a minute: a beat is half a second.
-import { blinks, bump, clamp, ease, key, mix, ring, there } from "./move.js";
+import { blinks, bump, clamp, ease, key, mix, ring, there, wobble } from "./move.js";
 import { makeStage } from "./stage.js";
 import { makeLine } from "./type.js";
 import { THREE, makeBrim, makeDock, makeEdge } from "./world.js";
@@ -39,6 +39,15 @@ const LINES = [
   { text: "19 islands.", from: 38, to: 39.92, y: 300, size: 250, color: INK, way: "stamp", step: 0 },
   { text: "Keep the ones you like.", from: 38.5, to: 39.92, y: 480, size: 110, color: INK },
   { text: "It wears|your|wallpaper.", from: 40, to: 42.42, x: 1090, y: 330, size: 150, align: "left" },
+  { text: "Free.", from: 42.5, to: 43.5, y: 905, size: 230, way: "stamp" },
+  { text: "Open source.", from: 43.5, to: 44.5, y: 905, size: 230, way: "stamp", step: 0 },
+  { text: "No account.", from: 44.5, to: 45.5, y: 905, size: 230, way: "stamp", step: 0 },
+  { text: "No catch.", from: 45.5, to: 46.75, y: 905, size: 230, way: "stamp", step: 0 },
+  { text: "Miss the Dock?", from: 47, to: 48.9, y: 905, size: 180 },
+  { text: "One click brings it back.", from: 49, to: 50.9, y: 905, size: 150 },
+  { text: "You won’t.", from: 51.1, to: 52.4, y: 905, size: 180, step: 0.12 },
+  { text: "Brim", from: 52.9, to: 99, y: 845, size: 210 },
+  { text: "brim-dock.vercel.app", from: 53.4, to: 99, y: 990, size: 84, color: "#ffc48c", weight: 700 },
 ];
 
 let stage, brim, dock, edge, lines, sheets, fontFile;
@@ -173,11 +182,41 @@ function guest(t) {
 }
 const PLACE = { bar: [960, 977], music: [960, 547], focus: [960, 363], menus: [960, 70] };
 
+function ending(t) {
+  edge.all.visible = true; edge.ledge.position.z = 0.78; dock.all.visible = false; lit(0.92, 1);
+  const stomp = [42.5, 43.5, 44.5, 45.5].reduce((s, at) => s + ring(t, at, 0.05, 38, 9), 0);
+  look([Math.sin((t - 42) * 0.3) * 0.25, 1.25 + stomp, 13], [0, 0.42 + stomp, 0]);
+  let up = 0, squash = 0, pitch = 0, yaw = 0, roll = 0, slide = 0, eyes = [0, 0], mood = "open", shut = 0, wears = "", blush = 0.25, wide = 1, paws = hold(0.72);
+  if (t < 46.9) {
+    // It jumps with every word.
+    up = key(t, [42.5, -2.2], [42.82, 0.12, "out"], [43, 0]);
+    for (const at of [43.5, 44.5, 45.5]) { up += bump(t, at, 0.34) * 0.42; squash += -bump(t, at - 0.12, 0.14) * 0.1 + bump(t, at, 0.2) * 0.08 + ring(t, at + 0.34, -0.09, 24, 9); }
+    roll = key(t, [43.4, 0], [43.6, 0.12, "out"], [44.4, 0.12], [44.6, -0.12, "out"], [45.4, -0.12], [45.6, 0, "out"]); eyes = [key(t, [43.4, 0], [43.6, -0.4, "out"], [44.4, -0.4], [44.6, 0.4, "out"], [45.4, 0.4], [45.6, 0, "out"]), key(t, [42.9, -0.6], [43.3, -0.6], [43.5, 0.1, "out"])];
+    shut = blinks(t, 43.05, 44.1); mood = t > 45.85 && t < 46.75 ? "happy" : "open";
+    paws = paws.map((p) => ({ ...p, y: key(t, [42.5, -0.9], [42.68, 0, "back"]) + [43.5, 44.5, 45.5].reduce((s, at) => s + bump(t, at, 0.34) * 0.3, 0) }));
+  } else if (t < 52.7) {
+    // The old one, at the side, with its hat on. It would come back at once.
+    const x = key(t, [46.9, 8.4], [47.7, 4.55, "back"], [48.95, 4.55], [49.1, 4.75], [49.75, 3.45, "back"], [51.05, 3.45], [51.3, 3.3], [52.05, 9.6, "in"]);
+    dock.all.visible = true; dock.all.position.set(x, 0, 0.92); dock.all.rotation.set(0, -0.16, ring(t, 47.5, 0.025, 20, 5) + ring(t, 49.6, 0.03, 22, 5)); dock.all.scale.setScalar(1); dock.cake.visible = true;
+    dock.candles({ t, burn: 0, out: -1 }); dock.shelf.position.set(0, 0.04, 0); dock.shelf.rotation.set(0, 0, 0);
+    dock.tiles.forEach((tile, n) => { tile.visible = true; const h = Math.max(0, bump(t, 49.15 + n * 0.045, 0.3)) * 0.22 + Math.max(0, bump(t, 47.35 + n * 0.04, 0.26)) * 0.12, sad = key(t, [51.1, 0], [51.35, 1]); tile.position.set((n - 3) * 0.67, 0.37 + h, 0); tile.rotation.set(sad * 0.16, 0, 0); tile.scale.setScalar(1); });
+    slide = key(t, [46.9, 0], [47.6, -1.25, "io"], [51.9, -1.25], [52.6, 0, "io"]);
+    eyes = [key(t, [47.1, 0], [47.3, 1, "out"], [48.5, 1], [48.65, 0, "out"], [49.2, 0], [49.35, 1, "out"], [50.4, 1], [50.55, 0, "out"], [51.35, 0], [51.5, 1, "out"], [52.1, 1], [52.3, 0]), key(t, [47.1, 0], [47.3, -0.45], [48.5, -0.45], [48.65, 0], [49.2, 0], [49.35, -0.45], [50.4, -0.45], [50.55, 0.05])];
+    yaw = eyes[0] * 0.3; roll = key(t, [48.6, 0], [48.8, 0.1, "back"], [49.2, 0], [50.6, 0], [50.8, -0.12, "back"], [51.3, 0]); shut = blinks(t, 48.75, 50.75, 50.98, 52.25); wide = 1 + 0.1 * there(t, 47.2, 48.5); mood = t > 51.15 && t < 51.4 ? "happy" : "open"; squash = ring(t, 47.45, 0.04, 20, 6);
+    paws = paws.map((p, n) => ({ ...p, x: 0, y: bump(t, 47.05 + n * 0.16, 0.2) * 0.25 + bump(t, 52 + n * 0.16, 0.2) * 0.25 }));
+  } else {
+    up = key(t, [52.7, 0], [52.86, -0.12], [53.1, 0.14, "out"], [53.3, 0, "io"]); squash = ring(t, 52.9, 0.06, 20, 6) + Math.sin(t * 2.6) * 0.008; shut = blinks(t, 54.3, 55.6, 55.86); eyes = [0, key(t, [53, 0], [53.4, 0.1])]; roll = key(t, [54.6, 0], [54.85, 0.1, "back"], [55.5, 0.1], [55.75, 0, "back"]);
+    // Under the edge with it, and only the eyes are left for a moment.
+    up += key(t, [56.2, 0], [56.5, -2.3, "in"]); paws = paws.map((p) => ({ ...p, y: key(t, [56.35, 0], [56.6, -0.9, "in"]), hide: t > 56.6 }));
+  }
+  brim.pose({ at: [slide, 0, 0], up, squash, turn: [pitch, yaw, roll], look: eyes, shut, mood, wears, blush, wide, paws, cut: false, shade: 0 });
+}
+
 function set(t) {
-  const act = t < 10 ? "birthday" : "guest";
+  const act = t < 10 ? "birthday" : t < 42.5 ? "guest" : "ending";
   let world = true, moving = false;
   brim.all.visible = true; edge.all.visible = act !== "guest";
-  if (act === "birthday") birthday(t); else world = guest(t);
+  if (act === "birthday") birthday(t); else if (act === "guest") { world = guest(t); } else ending(t);
   if (act === "guest") moving = screens(t); else sheets.forEach((s) => (s.visible = false));
   for (const l of lines) moving = l(t) || moving;
   return { world, moving };
