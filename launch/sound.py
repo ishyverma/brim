@@ -149,6 +149,29 @@ for k, (q, root) in enumerate(((42.5, "F2"), (43.5, "D2"), (44.5, "Bb1"), (45.5,
     if k: add("fx", q - 0.02, sung([349, 392, 440, 523][k], 0.14, slide=0.2), 0.26)
 add("fx", 42.55, squeak(300, 800, 0.16), 0.14); add("fx", 45.95, sung(523, 0.22, (600, 1500), 0.12), 0.24)
 
+# ================================================================ the old one comes back, 46.9 to 52.6
+sneak = ["F3", "C3", "F3", "G3", "Ab3", "F3", "Ab3", "C4", "Bb3", "F3", "Bb3", "C4", "Db4", "C4", "Ab3", "G3"]
+for k, n in enumerate(sneak): add("tune", 47 + k * 0.25, pizz(hz(n)), 0.28, -0.3 + (k % 4) * 0.2); (k % 2 == 1) and add("drums", 47 + k * 0.25, tick(3200), 0.05, 0.3)
+t = time(0.7); add("fx", 46.95, fade(band(noise(0.7), 300, 1400) * np.sin(np.pi * t / 0.7), 0.05, 0.1), 0.16, 0.5)
+for k in range(7): add("fx", 47.42 + k * 0.04, knock(700 + 60 * k), 0.12, 0.3 + k * 0.07); add("fx", 49.35 + k * 0.045, knock(800 + 70 * k), 0.12, 0.2 + k * 0.07)
+add("fx", 47.3, sung(330, 0.2, (450, 1200), 0.4), 0.2); add("fx", 48.68, tick(2100), 0.12); add("fx", 49.08, bloop(320, 720), 0.24)
+add("fx", 50.78, tick(1900), 0.1); add("fx", 51.0, tick(2300), 0.1)
+for k, n in enumerate(("Ab3", "G3", "F3")): add("tune", 51.12 + k * 0.17, pizz(hz(n), 0.5), 0.4)
+t = time(0.85); add("fx", 51.3, fade(band(noise(0.85), 250, 1100) * np.sin(np.pi * t / 0.85), 0.05, 0.1), 0.17, 0.55); add("fx", 51.35, squeak(520, 300, 0.4), 0.06, 0.4)
+
+# ================================================================ and the last line of the song, 52.75 to the end
+last = [("Bb5", .75), ("Bb5", .25), ("A5", 1), ("F5", 1), ("G5", 1), ("F5", 2.6)]; at = 52.75
+for n, (note, long) in enumerate(last):
+    add("tune", at, box_note(hz(note), 2.4), 0.2); add("tune", at, pluck(hz(note) / 2, 0.6), 0.14)
+    if n >= 2:
+        root, notes = [("F2", ["A3", "C4", "F4"]), ("D2", ["A3", "D4", "F4"]), ("C2", ["Bb3", "C4", "E4"]), ("F2", ["A3", "C4", "F4", "A4"])][n - 2]
+        add("bass", at, bass(hz(root), 0.5 if n < 5 else 1.6), 0.28); add("drums", at, kick(), 0.45)
+        for m in notes: add("tune", at, pluck(hz(m), 0.9 if n < 5 else 1.8), 0.1, 0.2)
+    at += long * 0.5
+add("drums", 55.25, clap(), 0.25)
+for b in (54.3, 55.6, 55.86): add("fx", b + 0.02, tick(2000), 0.09)
+add("fx", 56.24, squeak(760, 260, 0.2), 0.2); add("fx", 56.46, pop(420), 0.4)
+
 # ================================================================ together
 def hall(x, s, wet):
     n = int(SR * s); t = np.arange(n) / SR; out = np.empty_like(x)
