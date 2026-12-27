@@ -11,6 +11,9 @@ scenes=(
   "day     day       sky    1376x774  ai,music,apps,focus,pill"
   "music   music     coral  800x450   focus,music,notes"
   "focus   focus     night  1120x630  music,focus,pill"
+  "menus   menus     teal   1000x563  apps"
+  "search  search    sun    800x450   apps,pill                   --type 18%_of_240|timer_>25_min"
+  "windows windows   iris   1120x630  music,apps,pill"
 )
 # The colours are worked out, and the paintings on the cover and in the windows are the ones of the website's films.
 [[ -f $here/walls/peach.png ]] || python3 $here/walls.py
