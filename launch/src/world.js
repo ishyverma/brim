@@ -1,0 +1,70 @@
+// What there is.
+import * as THREE from "three/webgpu";
+
+import { ball, blend, dEgg, gloss, group, meets, print, put, skin, soft, tube, v } from "../../web/art/studio/shapes.js";
+import { clamp, mix } from "./move.js";
+
+/** How high the line is that Brim holds on to, in its own measures. */
+const GRIP = 1.23;
+const flat = (color, more) => new THREE.MeshBasicMaterial({ color, toneMapped: false, ...more });
+/** A soft round spot of light, or of shade. */
+const spot = (power = 2) => print(256, 256, (pen, w) => {
+  const run = pen.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
+  for (let n = 0; n <= 16; n++) run.addColorStop(n / 16, `rgba(255,255,255,${(1 - n / 16) ** power})`);
+  pen.fillStyle = run;
+  pen.fillRect(0, 0, w, w);
+});
+
+export function makeBrim() {
+  const all = new THREE.Group(), lean = group(all), whole = group(lean, [0, -GRIP, 0]);
+  const far = (x, y, z) => {
+    const [px, py, pz] = [Math.abs(x) / 1.3, Math.abs(y - 1.42) / 1.36, Math.abs(z) / 0.98];
+    return ((px ** 2.5 + py ** 2.5 + pz ** 2.3) ** (1 / 2.42) - 1) * 0.92;
+  };
+  const cutBelow = new THREE.Plane(v(0, 1, 0), 0), clips = [cutBelow];
+  const own = (m) => Object.assign(m, { clippingPlanes: clips, clipShadows: true });
+  put(whole, skin(far, [-1.5, 0, -1.2], [1.5, 3, 1.2], 0.03), own(gloss("#ffffff", { map: blend([0.3, "#ff8a35"], [0.62, "#ffb066"], [1, "#ffe0b5"]), roughness: 0.34, clearcoatRoughness: 0.2 })));
+  const dark = own(gloss("#1c100c", { roughness: 0.16, clearcoatRoughness: 0.02 })), line = own(gloss("#2a150d", { roughness: 0.4 })), light = own(flat("#ffffff"));
+  const eyes = [-1, 1].map((side) => {
+    const eye = group(whole);
+    return {
+      side, eye, open: put(eye, ball(1, 64), dark, [0, 0, 0], [0, 0, 0], [0.175, 0.265, 0.08]), glint: put(eye, ball(0.05, 32), light, [0.045, 0.115, 0.085], [0, 0, 0], [1, 1.15, 0.5]),
+      happy: put(eye, tube([[-0.17, -0.06, 0], [-0.09, 0.07, 0.03], [0, 0.11, 0.04], [0.09, 0.07, 0.03], [0.17, -0.06, 0]], 0.04), line),
+      asleep: put(eye, tube([[-0.17, 0.05, 0], [-0.09, -0.05, 0.03], [0, -0.085, 0.04], [0.09, -0.05, 0.03], [0.17, 0.05, 0]], 0.036), line),
+    };
+  });
+  const mouth = group(whole), hole = put(mouth, ball(1, 48), own(gloss("#5a1f12", { roughness: 0.5, clearcoat: 0.2 })), [0, 0, 0], [0, 0, 0], [0.11, 0.12, 0.05]);
+  const cheeks = [-1, 1].map((side) => put(whole, new THREE.PlaneGeometry(1, 1), own(flat("#ff5a2b", { map: spot(1.6), transparent: true, depthWrite: false, opacity: 0.5 })), [side, 0, 0]));
+  const paw = (x, y, z) => soft(dEgg(x, y, z, [0, 0.06, 0], [0.25, 0.17, 0.3]), dEgg(x, y, z, [0, -0.1, 0.24], [0.235, 0.24, 0.13]), 0.12);
+  const pawShape = skin(paw, [-0.4, -0.5, -0.5], [0.4, 0.4, 0.6], 0.018), pawSkin = gloss("#ffa757", { roughness: 0.34, clearcoatRoughness: 0.08 });
+  const hands = [-1, 1].map((side) => ({ side, hand: put(all, pawShape, pawSkin, [0, 0, 0], [0, 0, 0], 0.88), shade: put(all, new THREE.PlaneGeometry(1, 1), flat("#000000", { map: spot(1.5), transparent: true, depthWrite: false, opacity: 0.4 })) }));
+
+  const pose = (p = {}) => {
+    const { at = [0, 0, 0], size = 1, turn = [0, 0, 0], up = 0, squash = 0, look = [0, 0], shut = 0, wide = 1, mood = "open", mouth: o = 0, blush = 0, paws = [{}, {}], cut = true, flip = false, shade = 0.4 } = p;
+    all.position.set(...at); all.scale.setScalar(size); all.rotation.set(0, 0, flip ? Math.PI : 0);
+    lean.position.set(p.slide ?? 0, up, 0); lean.rotation.set(turn[0] - 0.06, turn[1], turn[2], "YXZ");
+    // It gets wider by as much as it gets lower, from where it is held.
+    lean.scale.set(1 / Math.sqrt(1 + squash), 1 + squash, 1 / Math.sqrt(1 + squash));
+    all.updateMatrixWorld(true);
+    if (cut) { const n = v(0, flip ? -1 : 1, 0); cutBelow.setFromNormalAndCoplanarPoint(n, v(...at)); } else cutBelow.set(v(0, 1, 0), 1000);
+    for (const { side, eye, open, glint, happy, asleep } of eyes) {
+      const x = side * 0.36 + look[0] * 0.24, y = 1.98 + look[1] * 0.2, { at: here, out } = meets(far, v(x, y, 4), v(x * 0.96, y - 0.04, 0));
+      eye.position.copy(here); eye.quaternion.setFromUnitVectors(v(0, 0, 1), out);
+      const seen = mood === "open";
+      open.visible = seen; glint.visible = seen && shut < 0.6; happy.visible = mood === "happy"; asleep.visible = mood === "asleep";
+      open.scale.set(0.175 * mix(1, 1.12, shut) * wide, 0.265 * Math.max(0.07, 1 - shut) * wide, 0.08);
+      glint.position.set(0.045 + look[0] * 0.03, 0.115 * wide + look[1] * 0.02, 0.085);
+    }
+    { const x = look[0] * 0.24, y = 1.6 + look[1] * 0.12, { at: here, out } = meets(far, v(x, y, 4), v(x, y, 0)); mouth.position.copy(here); mouth.quaternion.setFromUnitVectors(v(0, 0, 1), out); mouth.visible = o > 0.01; mouth.scale.setScalar(Math.max(0.01, o)); }
+    cheeks.forEach((c, n) => { const s = n ? 1 : -1, x = s * 0.72 + look[0] * 0.2, { at: here, out } = meets(far, v(x, 1.66, 4), v(x * 0.9, 1.66, 0)); c.position.copy(here).addScaledVector(out, 0.012); c.quaternion.setFromUnitVectors(v(0, 0, 1), out); c.scale.set(0.5, 0.36, 1); c.visible = blush > 0.01; c.material.opacity = blush * 0.6; });
+    hands.forEach(({ side, hand, shade: s }, n) => {
+      const { x = 0, y = 0, z = 0, roll = 0, hide = false } = paws[n] ?? {};
+      hand.visible = !hide; s.visible = !hide && shade > 0;
+      hand.position.set(side * 0.94 + x, y, 0.62 + z); hand.rotation.set(0, side * 0.12, side * -0.04 + roll);
+      s.position.set(side * 0.94 + x + 0.04, y - 0.2, 0.55 + z); s.scale.set(0.85, 0.75, 1); s.material.opacity = shade * clamp(1 - Math.abs(y) * 2);
+    });
+  };
+  return { all, pose, body: lean };
+}
+
+export { THREE };
