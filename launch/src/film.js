@@ -18,6 +18,7 @@ const CLIPS = [
   { name: "windows", from: 31.5, to: 34, at: 0.35, way: "left" },
   ...["ai", "github", "leet", "contest", "world", "screen", "ports", "mac"].map((name, n) => ({ name, from: 34 + n * 0.5, to: 34.5 + n * 0.5, at: 0.8, way: "kick" })),
   { name: "arrive", from: 38, to: 40, at: 2.4, way: "kick" },
+  ...["pick1", "pick2", "pick3", "pick4"].map((name, n) => ({ name, from: 40 + n * 0.5, to: n === 3 ? 42.5 : 40.5 + n * 0.5, at: 1.5 + n * 0.1, way: "cut" })),
 ];
 const NAMES = ["AI limits", "GitHub", "LeetCode", "Contests", "World clock", "Screen time", "Localhost", "This Mac"];
 
@@ -37,6 +38,7 @@ const LINES = [
   ...NAMES.map((text, n) => ({ text, from: 34 + n * 0.5, to: 34.5 + n * 0.5 + 0.16, ...(["ai", "screen", "world", "contest"].includes(CLIPS[8 + n].name) ? { text: text.replace(" ", "|"), x: 76, y: n === 3 ? 560 : 480, size: { ai: 165, screen: 165, world: 138, contest: 124 }[CLIPS[8 + n].name], align: "left" } : { y: 200, size: 180 }), color: ["contest", "leet", "ports"].includes(CLIPS[8 + n].name) ? CREAM : INK, way: "stamp", step: 0 })),
   { text: "19 islands.", from: 38, to: 39.92, y: 300, size: 250, color: INK, way: "stamp", step: 0 },
   { text: "Keep the ones you like.", from: 38.5, to: 39.92, y: 480, size: 110, color: INK },
+  { text: "It wears|your|wallpaper.", from: 40, to: 42.42, x: 1090, y: 330, size: 150, align: "left" },
 ];
 
 let stage, brim, dock, edge, lines, sheets, fontFile;
