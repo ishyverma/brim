@@ -125,6 +125,17 @@ enum Film {
             await rest(0.5)
             for w in all { Prefs.shared.toggle(w); await rest(0.25) }
             await rest(1.6)
+        case "search":
+            await rest(0.35); island.toggleSearch(); await rest(0.6)
+            let words = (Demo.value("--type") ?? "18% of 240").split(separator: "|").map(String.init)
+            for (n, all) in words.enumerated() {
+                // What stands before a > is there at once: single letters would list the apps of whoever films this.
+                let word = all.replacing(">", with: ""), given = all.split(separator: ">").count > 1 ? all.prefix { $0 != ">" }.count : 1
+                if n > 0 { Search.shared.query = ""; await rest(0.12) }
+                for i in given...word.count { Search.shared.query = String(word.prefix(i)); await rest(0.055) }
+                await rest(0.95)
+            }
+            island.close(); await rest(0.9)
         default:
             // Any other island, by its name.
             if let t = Tab(rawValue: scene) { await open(t, for: 2.2) } else { await rest(3) }
