@@ -2,3 +2,8 @@
 dist/
 .DS_Store
 .vercel/
+launch/clips/
+launch/films/
+launch/walls/
+launch/work/
+launch/look.png
