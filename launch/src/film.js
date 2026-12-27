@@ -13,6 +13,9 @@ const CLIPS = [
   { name: "day", from: 14.5, to: 18, at: 0.3, way: "left" },
   { name: "music", from: 18, to: 20.5, at: 0.3, way: "down" },
   { name: "focus", from: 20.5, to: 23.5, at: 0.3, way: "hole" },
+  { name: "menus", from: 23.5, to: 28, at: 0.5, way: "down" },
+  { name: "search", from: 28, to: 31.5, at: 0.5, way: "up" },
+  { name: "windows", from: 31.5, to: 34, at: 0.35, way: "left" },
 ];
 
 const LINES = [
@@ -24,6 +27,10 @@ const LINES = [
   { text: "Your whole day,|one click away.", from: 14.7, to: 17.9, x: 110, y: 330, size: 124, align: "left" },
   { text: "Your|music.", from: 18.1, to: 20.42, x: 84, y: 480, size: 140, align: "left" },
   { text: "Your|quiet.", from: 20.8, to: 23.42, x: 110, y: 470, size: 170, align: "left" },
+  { text: "Even the menu bar.", from: 23.7, to: 27.9, y: 890, size: 170, color: INK },
+  { text: "Search that does sums.", from: 28.1, to: 30.3, y: 230, size: 150, color: INK },
+  { text: "And sets timers.", from: 30.42, to: 31.42, y: 230, size: 150, color: INK },
+  { text: "Every window, in sight.", from: 31.6, to: 33.9, y: 230, size: 150 },
 ];
 
 let stage, brim, dock, edge, lines, sheets, fontFile;
@@ -150,10 +157,13 @@ function guest(t) {
   } else if (t >= 21.4 && t < 23.5) {
     const up = key(t, [21.5, -2], [22, 0, "out"]); if (t < 21.5) return false;
     brim.pose({ at: spotAt(...PLACE.focus), size: 0.66, up: up - 0.12, turn: [0.1, 0, 0.1 + Math.sin(t * 1.6) * 0.03], squash: Math.sin(t * 2.4) * 0.035, look: [0, -0.3], shut: key(t, [22, 0], [22.45, 0.45], [22.5, 0.2], [22.8, 0.75]), mood: t > 22.8 ? "asleep" : "open", blush: 0.4, paws: hold().map(() => ({ y: key(t, [21.5, -0.9], [21.8, 0, "out"]) })) });
+  } else if (t >= 24 && t < 28) {
+    const up = key(t, [24.6, -2.2], [25, 0, "spring"], [27.6, 0], [27.85, -2.2, "in"]); if (t < 24.6 || t > 27.85) return false;
+    brim.pose({ at: spotAt(...PLACE.menus), size: 0.74, flip: true, up, turn: [0, 0, Math.sin((t - 24.6) * 3) * 0.07], look: [key(t, [25, 0], [25.2, 0.9], [26.4, 0.9], [26.6, -1], [27.3, -1], [27.4, 0]), key(t, [25, 0], [25.2, -0.3], [27.3, -0.3], [27.4, 0])], shut: blinks(t, 25.15, 26.5, 27.42), shade: 0.3, paws: hold().map(() => ({ y: key(t, [24.6, -0.9], [24.8, 0, "back"], [27.65, 0], [27.85, -0.9, "in"]) })) });
   } else return false;
   return true;
 }
-const PLACE = { bar: [960, 977], music: [960, 547], focus: [960, 363] };
+const PLACE = { bar: [960, 977], music: [960, 547], focus: [960, 363], menus: [960, 70] };
 
 function set(t) {
   const act = t < 10 ? "birthday" : "guest";
