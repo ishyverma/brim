@@ -2,17 +2,28 @@
 import { blinks, bump, clamp, ease, key, mix, ring, there } from "./move.js";
 import { makeStage } from "./stage.js";
 import { makeLine } from "./type.js";
-import { makeBrim, makeDock, makeEdge } from "./world.js";
+import { THREE, makeBrim, makeDock, makeEdge } from "./world.js";
 
-const CREAM = "#fff3e0";
+const CREAM = "#fff3e0", INK = "#2a130a";
+
+/** The real recordings: from when to when they are seen, where in them that begins, and how they come in. */
+const CLIPS = [
+  { name: "arrive", from: 10, to: 12.5, at: 0.42, way: "burst" },
+  { name: "wave", from: 12.5, to: 14.5, at: 0.55, way: "up" },
+  { name: "day", from: 14.5, to: 18, at: 0.3, way: "left" },
+];
 
 const LINES = [
   { text: "The Dock turned 25.", from: -0.3, to: 3.4, y: 150, size: 150, step: 0.12 },
   { text: "Make a wish.", from: 3.6, to: 5.25, y: 150, size: 150 },
   { text: "Granted. Retirement.", from: 6.5, to: 8.1, y: 150, size: 150, step: 0.3 },
+  { text: "Meet Brim.", from: 10, to: 12.42, y: 330, size: 300, color: INK, step: 0.14 },
+  { text: "Little islands|where your Dock was.", from: 12.6, to: 14.42, y: 250, size: 140, color: INK },
+  { text: "Your whole day,|one click away.", from: 14.7, to: 17.9, x: 110, y: 330, size: 124, align: "left" },
 ];
 
-let stage, brim, dock, edge, lines, fontFile;
+let stage, brim, dock, edge, lines, sheets, fontFile;
+const textures = new Map(), frames = new Map();
 let QUICK = false;
 
 export async function open(width, height, quick) {
@@ -24,10 +35,62 @@ export async function open(width, height, quick) {
   stage.world.add(brim.all, dock.all, edge.all);
   for (const thing of [brim.all, dock.all, edge.ledge]) thing.traverse((m) => { if (!m.isMesh) return; const solid = !m.material.transparent; m.castShadow = solid; m.receiveShadow = !m.material.isMeshBasicMaterial; });
   lines = LINES.map((l) => makeLine(stage.over, height / 1080, l));
+  sheets = [0, 1].map((n) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
+      transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
+      uniforms: { map: { value: null }, off: { value: new THREE.Vector2() }, mid: { value: new THREE.Vector2(960, 540) }, zoom: { value: 1 }, hole: { value: new THREE.Vector4(960, 540, 4000, 4000) }, round: { value: 0 }, light: { value: 1 } },
+      vertexShader: "varying vec2 px; void main() { px = ( modelMatrix * vec4( position, 1.0 ) ).xy; gl_Position = projectionMatrix * viewMatrix * vec4( px, 0.0, 1.0 ); }",
+      fragmentShader: `uniform sampler2D map; uniform vec2 off, mid; uniform float zoom, round, light; uniform vec4 hole; varying vec2 px;
+        void main() { vec2 at = ( ( px - off - mid ) / zoom + mid ) / vec2( 1920.0, 1080.0 ); vec2 q = abs( px - hole.xy ) - hole.zw + round; float d = length( max( q, 0.0 ) ) + min( max( q.x, q.y ), 0.0 ) - round;
+        vec2 e = abs( ( px - off - vec2( 960.0, 540.0 ) ) ) - vec2( 960.0, 540.0 ) * max( zoom, 1.0 ); float seen = clamp( 0.5 - d, 0.0, 1.0 ) * step( max( e.x, e.y ), 0.5 );
+        gl_FragColor = vec4( texture2D( map, clamp( at, 0.0, 1.0 ) ).rgb * light, seen ); }`,
+    }));
+    m.position.set(960, 540, n * 0.01); m.scale.set(1920, 1080, 1); m.frustumCulled = false; stage.under.add(m); return m;
+  });
   // Everything is drawn once, so that nothing has to be made ready in the middle.
-  await frame(2, 2);
+  await frame(2, 2); await frame(6, 1);
 }
 
+/** Which recordings are on the screen, and at which of their frames. */
+const seen = (t) => CLIPS.map((c, n) => ({ ...c, n })).filter((c) => t >= c.from && t < c.to + (nextWay(c.n) ? 0.4 : 0));
+const nextWay = (n) => { const next = CLIPS[n + 1]; return next && ["up", "left", "down", "hole"].includes(next.way) && next.from === CLIPS[n].to; };
+async function load(t) {
+  await Promise.all(seen(t).map(async ({ name, from, at }) => {
+    const f = Math.max(0, Math.round((t - from + at) * 60)), id = `${name}/${f}`;
+    if (frames.get(name) === f) return;
+    const r = await fetch(`/clip/${id}`), made = await createImageBitmap(await r.blob());
+    let map = textures.get(name);
+    if (!map) { map = new THREE.Texture(); map.colorSpace = THREE.SRGBColorSpace; map.minFilter = map.magFilter = THREE.LinearFilter; map.generateMipmaps = false; textures.set(name, map); }
+    map.image?.close?.(); map.image = made; map.needsUpdate = true; frames.set(name, f);
+  }));
+}
+function screens(t) {
+  const now = seen(t); let moving = false;
+  sheets.forEach((s) => (s.visible = false));
+  now.slice(-2).forEach((c, n) => {
+    const s = sheets[n], u = s.material.uniforms, k = clamp((t - c.from) / 0.42), e = ease.out(k), next = CLIPS[c.n + 1], leaving = clamp((t - c.to) / 0.42), g = ease.out(leaving);
+    s.visible = true; u.map.value = textures.get(c.name); u.off.value.set(0, 0); u.hole.value.set(960, 540, 4000, 4000); u.round.value = 0; u.light.value = 1;
+    // It never stands quite still.
+    let zoom = 1 + 0.018 * (t - c.from) / (c.to - c.from);
+    u.mid.value.set(960, c.name === "menus" ? 0 : 1080);
+    if (c.way === "up") u.off.value.y = 1080 * (1 - e);
+    if (c.way === "down") u.off.value.y = -1080 * (1 - e);
+    if (c.way === "left") u.off.value.x = 1920 * (1 - e);
+    if (c.way === "hole") { const r = mix(0, 1250, ease.io(k)); u.hole.value.set(960, 700, r, r); u.round.value = r; }
+    if (c.way === "burst") zoom *= 1 + 0.35 * (1 - ease.out(clamp((t - c.from) / 0.7)));
+    if (c.way === "kick") zoom *= 1 + 0.07 * (1 - ease.out(clamp((t - c.from) / 0.32)));
+    if (leaving > 0 && next) { if (next.way === "up") u.off.value.y = -540 * g; if (next.way === "down") u.off.value.y = 540 * g; if (next.way === "left") u.off.value.x = -960 * g; if (next.way !== "hole") u.light.value = 1 - 0.55 * g; }
+    u.zoom.value = zoom;
+    if (k < 1 || leaving > 0) moving = true;
+  });
+  return moving;
+}
+
+const hold = (z = 0) => [{ z }, { z }];
+/** Where a point of the screen is in the world, for an eye that looks straight ahead from 13 away. */
+const HIGH = 2 * 13 * Math.tan((13 * Math.PI) / 180);
+const spotAt = (x, y) => [((x - 960) / 1080) * HIGH, ((540 - y) / 1080) * HIGH, 0];
+const straight = () => { stage.eye.position.set(0, 0, 13); stage.eye.rotation.set(0, 0, 0); };
 const look = (from, to) => { stage.eye.position.set(...from); stage.eye.lookAt(...to); };
 const lit = (all, back = all) => { stage.light.sun = all; stage.light.sky = all; stage.light.room = all; edge.back.material.color.setScalar(back); };
 
@@ -67,14 +130,31 @@ function birthday(t) {
   });
 }
 
+/** Brim, on the real thing. */
+function guest(t) {
+  straight(); lit(1);
+  edge.all.visible = false; dock.all.visible = false;
+  if (t < 12.5) {
+    const up = key(t, [10.9, -2], [11.35, 0, "spring"], [12.2, 0], [12.4, -2, "in"]);
+    if (t < 10.9) return false;
+    brim.pose({ at: spotAt(PLACE.bar[0], PLACE.bar[1]), size: 0.92, up, look: [0, key(t, [11.3, 0.4], [11.6, 0])], shut: blinks(t, 11.55, 11.8), mood: t > 11.9 ? "happy" : "open", paws: hold().map((h) => ({ y: key(t, [10.9, -0.9], [11.1, 0, "back"], [12.24, 0], [12.4, -0.9, "in"]), hide: t > 12.38 })), shade: 0.3 });
+  } else return false;
+  return true;
+}
+const PLACE = { bar: [960, 977] };
+
 function set(t) {
-  let moving = false;
-  birthday(t);
+  const act = t < 10 ? "birthday" : "guest";
+  let world = true, moving = false;
+  brim.all.visible = true; edge.all.visible = act !== "guest";
+  if (act === "birthday") birthday(t); else world = guest(t);
+  if (act === "guest") moving = screens(t); else sheets.forEach((s) => (s.visible = false));
   for (const l of lines) moving = l(t) || moving;
-  return { world: true, moving };
+  return { world, moving };
 }
 
 export async function frame(t, many) {
+  await load(t);
   const { world, moving } = set(t);
   const n = many ?? (QUICK ? (world ? 4 : moving ? 3 : 1) : world ? 32 : moving ? 14 : 1);
   stage.shoot(t, n, 0.5 / 60, set);
