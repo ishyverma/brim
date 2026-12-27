@@ -1,4 +1,4 @@
-// What there is.
+// What there is: Brim, and the old Dock.
 import * as THREE from "three/webgpu";
 
 import { ball, blend, box, dEgg, gloss, group, matte, meets, print, put, skin, soft, tube, v } from "../../web/art/studio/shapes.js";
@@ -84,6 +84,36 @@ export function makeBrim() {
     hat.visible = wears === "hat"; phones.visible = wears === "phones";
   };
   return { all, pose, body: lean };
+}
+
+/** What the old Dock is made of: seven tiles nobody has looked at for years, on a shelf of glass. */
+export function makeDock() {
+  const all = new THREE.Group();
+  const glass = new THREE.MeshPhysicalMaterial({ color: "#c9d4dd", roughness: 0.14, transparent: true, opacity: 0.42, clearcoat: 1, clearcoatRoughness: 0.05, depthWrite: false });
+  const shelf = put(all, box(5, 0.075, 0.92, 0.035, 6), glass, [0, 0.04, 0]);
+  put(shelf, box(5.02, 0.02, 0.02, 0.008), new THREE.MeshPhysicalMaterial({ color: "#ffffff", roughness: 0.2, transparent: true, opacity: 0.8 }), [0, 0.035, 0.45]);
+  const colours = ["#5f9fdc", "#e9e4da", "#8fc06a", "#ff9d4a", "#e06d62", "#a08bd0", "#aab4bd"];
+  const drawn = (n, pen, w) => {
+    const c = w / 2; pen.fillStyle = pen.strokeStyle = n === 1 ? "#c65a4a" : "#ffffff"; pen.lineWidth = w * 0.075; pen.lineCap = pen.lineJoin = "round";
+    const go = [
+      () => { pen.beginPath(); pen.arc(c, c, w * 0.25, 0, 7); pen.stroke(); pen.beginPath(); pen.moveTo(c + w * 0.12, c - w * 0.12); pen.lineTo(c - w * 0.03, c + w * 0.03); pen.lineTo(c - w * 0.12, c + w * 0.12); pen.stroke(); },
+      () => { pen.font = `800 ${w * 0.5}px Figtree`; pen.textAlign = "center"; pen.textBaseline = "middle"; pen.fillText("24", c, c + w * 0.03); },
+      () => { pen.beginPath(); pen.roundRect(w * 0.25, w * 0.29, w * 0.5, w * 0.34, w * 0.13); pen.fill(); pen.beginPath(); pen.moveTo(w * 0.34, w * 0.55); pen.lineTo(w * 0.32, w * 0.75); pen.lineTo(w * 0.52, w * 0.6); pen.fill(); },
+      () => { pen.beginPath(); pen.arc(w * 0.38, w * 0.67, w * 0.09, 0, 7); pen.arc(w * 0.65, w * 0.6, w * 0.09, 0, 7); pen.fill(); pen.beginPath(); pen.moveTo(w * 0.445, w * 0.67); pen.lineTo(w * 0.445, w * 0.33); pen.lineTo(w * 0.715, w * 0.26); pen.lineTo(w * 0.715, w * 0.6); pen.stroke(); },
+      () => { pen.beginPath(); pen.roundRect(w * 0.22, w * 0.31, w * 0.56, w * 0.38, w * 0.06); pen.stroke(); pen.beginPath(); pen.moveTo(w * 0.24, w * 0.35); pen.lineTo(c, w * 0.54); pen.lineTo(w * 0.76, w * 0.35); pen.stroke(); },
+      () => { pen.beginPath(); for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2 - Math.PI / 2, r = w * (k % 2 ? 0.13 : 0.29); pen.lineTo(c + Math.cos(a) * r, c + Math.sin(a) * r); } pen.closePath(); pen.fill(); },
+      () => { pen.beginPath(); pen.roundRect(w * 0.32, w * 0.36, w * 0.36, w * 0.38, w * 0.05); pen.stroke(); pen.beginPath(); pen.moveTo(w * 0.25, w * 0.32); pen.lineTo(w * 0.75, w * 0.32); pen.stroke(); },
+    ];
+    go[n]();
+  };
+  const tiles = colours.map((color, n) => {
+    const tile = group(all, [(n - 3) * 0.67, 0.37, 0]);
+    put(tile, box(0.56, 0.56, 0.17, 0.08, 8), gloss(color, { roughness: 0.45, clearcoatRoughness: 0.25 }));
+    const face = print(256, 256, (pen, w) => drawn(n, pen, w));
+    put(tile, new THREE.PlaneGeometry(0.5, 0.5), matte("#ffffff", { map: face, transparent: true, roughness: 0.6 }), [0, 0, 0.0865]);
+    return tile;
+  });
+  return { all, shelf, tiles };
 }
 
 export { THREE };
