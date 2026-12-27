@@ -119,6 +119,12 @@ enum Film {
                 try? await Task.sleep(for: .milliseconds(16))
             }
             Bar.shared.apps.pointer(nil); await rest(0.7)
+        case "arrive":
+            // One island after another takes its place beside the apps.
+            let all = (Demo.value("--then") ?? "").split(separator: ",").compactMap { Widget(rawValue: String($0)) }
+            await rest(0.5)
+            for w in all { Prefs.shared.toggle(w); await rest(0.25) }
+            await rest(1.6)
         default:
             // Any other island, by its name.
             if let t = Tab(rawValue: scene) { await open(t, for: 2.2) } else { await rest(3) }
