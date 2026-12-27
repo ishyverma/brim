@@ -11,6 +11,8 @@ const CLIPS = [
   { name: "arrive", from: 10, to: 12.5, at: 0.42, way: "burst" },
   { name: "wave", from: 12.5, to: 14.5, at: 0.55, way: "up" },
   { name: "day", from: 14.5, to: 18, at: 0.3, way: "left" },
+  { name: "music", from: 18, to: 20.5, at: 0.3, way: "down" },
+  { name: "focus", from: 20.5, to: 23.5, at: 0.3, way: "hole" },
 ];
 
 const LINES = [
@@ -20,6 +22,8 @@ const LINES = [
   { text: "Meet Brim.", from: 10, to: 12.42, y: 330, size: 300, color: INK, step: 0.14 },
   { text: "Little islands|where your Dock was.", from: 12.6, to: 14.42, y: 250, size: 140, color: INK },
   { text: "Your whole day,|one click away.", from: 14.7, to: 17.9, x: 110, y: 330, size: 124, align: "left" },
+  { text: "Your|music.", from: 18.1, to: 20.42, x: 84, y: 480, size: 140, align: "left" },
+  { text: "Your|quiet.", from: 20.8, to: 23.42, x: 110, y: 470, size: 170, align: "left" },
 ];
 
 let stage, brim, dock, edge, lines, sheets, fontFile;
@@ -134,14 +138,22 @@ function birthday(t) {
 function guest(t) {
   straight(); lit(1);
   edge.all.visible = false; dock.all.visible = false;
+  const nod = (long = 0.5) => Math.abs(Math.sin((t * Math.PI) / long));
   if (t < 12.5) {
     const up = key(t, [10.9, -2], [11.35, 0, "spring"], [12.2, 0], [12.4, -2, "in"]);
     if (t < 10.9) return false;
     brim.pose({ at: spotAt(PLACE.bar[0], PLACE.bar[1]), size: 0.92, up, look: [0, key(t, [11.3, 0.4], [11.6, 0])], shut: blinks(t, 11.55, 11.8), mood: t > 11.9 ? "happy" : "open", paws: hold().map((h) => ({ y: key(t, [10.9, -0.9], [11.1, 0, "back"], [12.24, 0], [12.4, -0.9, "in"]), hide: t > 12.38 })), shade: 0.3 });
+  } else if (t >= 18.5 && t < 20.5) {
+    const up = key(t, [18.75, -2], [19.1, 0, "spring"], [20.2, 0], [20.4, -2.2, "in"]);
+    if (t < 18.75 || t > 20.4) return false;
+    brim.pose({ at: spotAt(...PLACE.music), size: 0.86, up: up + nod() * 0.05, turn: [0, 0, Math.sin(t * Math.PI * 2) * 0.13], squash: (nod() - 0.5) * 0.07, look: [0, 0], mood: "happy", wears: "phones", blush: 0.5, paws: hold().map((_, n) => ({ y: Math.min(0, key(t, [18.75, -0.9], [18.95, 0, "back"], [20.22, 0], [20.4, -0.9, "in"])) + (t > 19.1 && t < 20.2 ? Math.max(0, Math.sin(t * Math.PI * 2 + n * Math.PI)) * 0.13 : 0) })) });
+  } else if (t >= 21.4 && t < 23.5) {
+    const up = key(t, [21.5, -2], [22, 0, "out"]); if (t < 21.5) return false;
+    brim.pose({ at: spotAt(...PLACE.focus), size: 0.66, up: up - 0.12, turn: [0.1, 0, 0.1 + Math.sin(t * 1.6) * 0.03], squash: Math.sin(t * 2.4) * 0.035, look: [0, -0.3], shut: key(t, [22, 0], [22.45, 0.45], [22.5, 0.2], [22.8, 0.75]), mood: t > 22.8 ? "asleep" : "open", blush: 0.4, paws: hold().map(() => ({ y: key(t, [21.5, -0.9], [21.8, 0, "out"]) })) });
   } else return false;
   return true;
 }
-const PLACE = { bar: [960, 977] };
+const PLACE = { bar: [960, 977], music: [960, 547], focus: [960, 363] };
 
 function set(t) {
   const act = t < 10 ? "birthday" : "guest";
