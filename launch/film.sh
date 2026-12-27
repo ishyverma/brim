@@ -14,6 +14,18 @@ scenes=(
   "menus   menus     teal   1000x563  apps"
   "search  search    sun    800x450   apps,pill                   --type 18%_of_240|timer_>25_min"
   "windows windows   iris   1120x630  music,apps,pill"
+  "ai      ai        rose   1120x630  github,ai,focus"
+  "github  github    leaf   800x450   focus,github,notes"
+  "leet    leetcode  ink    800x450   focus,leetcode,notes"
+  "contest contests  wine   1120x630  focus,contests,notes"
+  "world   world     teal   800x450   focus,world,notes"
+  "screen  screen    iris   1120x630  focus,screen,notes"
+  "ports   ports     night  800x450   focus,ports,notes"
+  "mac     vitals    sand   800x450   memory,processor,network"
+  "pick1   controls  sky    1000x563  music,status,apps"
+  "pick2   controls  leaf   1000x563  music,status,apps"
+  "pick3   controls  wine   1000x563  music,status,apps"
+  "pick4   controls  coral  1000x563  music,status,apps"
 )
 # The colours are worked out, and the paintings on the cover and in the windows are the ones of the website's films.
 [[ -f $here/walls/peach.png ]] || python3 $here/walls.py
