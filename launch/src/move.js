@@ -21,3 +21,12 @@ export function key(t, ...stops) {
   }
   return stops.at(-1)[1];
 }
+/** 1 for as long as something is there, with a way in and a way out. */
+export const there = (t, a, b, way = 0.2) => clamp((t - a) / way) * clamp((b - t) / way);
+/** One bump: up and down again in `long`. */
+export const bump = (t, at, long) => { const x = (t - at) / long; return x <= 0 || x >= 1 ? 0 : Math.sin(x * Math.PI); };
+/** A knock that rings out. */
+export const ring = (t, at, strength = 1, speed = 22, calm = 6) => (t < at ? 0 : strength * Math.exp(-(t - at) * calm) * Math.sin((t - at) * speed));
+/** Eyes shut at these moments, each for a tenth of a second and a half. */
+export const blinks = (t, ...when) => when.reduce((shut, at) => Math.max(shut, clamp(1 - Math.abs(t - at - 0.075) / 0.075) ** 0.6), 0);
+export const wobble = (t, seed = 0) => Math.sin(t * 7.3 + seed) * 0.5 + Math.sin(t * 13.7 + seed * 2.1) * 0.3 + Math.sin(t * 29.1 + seed * 3.7) * 0.2;
