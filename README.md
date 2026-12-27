@@ -133,6 +133,11 @@ coming contests from LeetCode and Codeforces. File names stay in memory on this 
 
 Add `--top`, `--size large` or `--row memory,pill,apps`. Demos never touch the Dock or your settings.
 
+## The launch film
+
+The Dock turns 25 and retires. The film is made with code, from the character to the music, and records the real app:
+how is in [launch/README.md](launch/README.md).
+
 ## Licence
 
 Brim is under the MIT License (`LICENSE`). Its typeface is Figtree, under the SIL Open Font License (`Support/Figtree-OFL.txt`).
